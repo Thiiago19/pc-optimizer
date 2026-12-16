@@ -15,9 +15,38 @@ APP_DIR_NAME = "PCOptimizer"
 PORTABLE_FLAG = "portable.flag"
 
 
+_FROZEN_BY_LAUNCHER = False
+
+
+def mark_frozen() -> None:
+    """Chamado pelo ponto de entrada compilado (packaging/launcher.py).
+
+    O Nuitka só define ``__compiled__`` no módulo principal, então a detecção
+    não pode depender dele em outros módulos. O launcher avisa explicitamente.
+    """
+    global _FROZEN_BY_LAUNCHER
+    _FROZEN_BY_LAUNCHER = True
+
+
 def is_frozen() -> bool:
-    """True quando roda como executável compilado (Nuitka) e não como script Python."""
-    return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
+    """True quando roda como executável compilado e não como script Python."""
+    return _FROZEN_BY_LAUNCHER or bool(getattr(sys, "frozen", False))
+
+
+def current_executable() -> str:
+    """Caminho do executável em execução.
+
+    No Nuitka, ``sys.executable`` aponta para ``python.exe`` dentro da pasta do
+    programa, que não existe na instalação. Por isso o caminho vem do próprio
+    Windows (GetModuleFileNameW).
+    """
+    if sys.platform != "win32":
+        return sys.executable
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(32768)
+    size = ctypes.windll.kernel32.GetModuleFileNameW(None, buffer, len(buffer))
+    return buffer.value[:size] if size else sys.executable
 
 
 def portable_data_dir(executable: Path | None = None) -> Path | None:
@@ -30,7 +59,7 @@ def portable_data_dir(executable: Path | None = None) -> Path | None:
     if executable is None:
         if not is_frozen():
             return None
-        executable = Path(sys.executable)
+        executable = Path(current_executable())
     folder = executable.resolve().parent
     if (folder / PORTABLE_FLAG).is_file():
         return folder / APP_DIR_NAME

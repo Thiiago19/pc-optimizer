@@ -67,12 +67,18 @@ def self_test(out: Path, data_dir: Path | None = None) -> bool:
     import tempfile
     import traceback
 
+    from pc_optimizer.core.elevation import Operation, helper_launch_command
     from pc_optimizer.core.settings import is_frozen, portable_data_dir
 
+    # O auxiliar elevado é aberto com este mesmo executável: o autoteste confere que
+    # o caminho montado aponta para um arquivo que existe.
+    helper_exe, _params = helper_launch_command(Operation.CHKDSK_READONLY, "C:", out)
     report: dict[str, object] = {
         "version": __version__,
         "frozen": is_frozen(),
         "portable": portable_data_dir() is not None,
+        "helper_exe": helper_exe,
+        "helper_exe_exists": Path(helper_exe).is_file(),
         "python": sys.version,
     }
     try:
