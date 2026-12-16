@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -45,13 +44,18 @@ class NavButton(QWidget):
         self.button.setCheckable(True)
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button.setAccessibleName(entry.label)
+        self.icon: QLabel | None = None
         if icon_family:
-            icon = QLabel(entry.glyph)
-            icon.setFont(QFont(icon_family, 12))
+            icon = named(QLabel(entry.glyph), "NavIcon")
+            # A fonte vai na folha de estilo do próprio rótulo: a regra geral do tema
+            # (QWidget { font-family: Segoe UI }) passaria por cima de setFont() e o
+            # ícone apareceria como um quadrado.
+            icon.setStyleSheet(f'font-family: "{icon_family}"; font-size: 12pt;')
             icon.setFixedWidth(22)
             icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             row.addWidget(self.indicator)
             row.addWidget(icon)
+            self.icon = icon
         else:
             row.addWidget(self.indicator)
         row.addWidget(self.button, 1)

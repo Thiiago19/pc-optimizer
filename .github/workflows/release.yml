@@ -1,10 +1,12 @@
 name: Build do executável
 
 # Gera a pasta autônoma (Nuitka), o zip portátil e o instalador (Inno Setup).
-# Roda em PRs que mexem no empacotamento, manualmente, e em tags v*.
+# Roda a cada merge no main (o instalador fica sempre atualizado), em PRs que mexem
+# no empacotamento, manualmente, e em tags v*.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
   pull_request:
     paths:

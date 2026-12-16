@@ -42,7 +42,9 @@ class ResultDialog(QDialog):
         layout.addWidget(summary)
         self.output = QPlainTextEdit(result.output or "(sem saída)")
         self.output.setReadOnly(True)
-        self.output.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        # Fonte monoespaçada pela folha de estilo: a regra geral do tema venceria setFont().
+        mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+        self.output.setStyleSheet(f'font-family: "{mono}", "Consolas", monospace;')
         layout.addWidget(self.output, 1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
