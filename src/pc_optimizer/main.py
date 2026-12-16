@@ -35,9 +35,9 @@ def main() -> int:
     if problem:
         print(problem, file=sys.stderr)
         return 1
-    # A interface gráfica chega na Entrega 1.
-    print(f"{APP_NAME} {__version__}: interface gráfica disponível a partir da Entrega 1.")
-    return 0
+    from pc_optimizer.app import run
+
+    return run()
 
 
 if __name__ == "__main__":

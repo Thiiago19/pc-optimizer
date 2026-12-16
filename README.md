@@ -4,7 +4,8 @@ Ferramenta local de otimização e manutenção para Windows 10 e 11 (64 bits). 
 internet, sem conta e sem assinatura. Toda alteração no sistema é analisada, mostrada ao
 usuário, confirmada, registrada e, quando possível, reversível.
 
-> Status: **Entrega 0 (Fundação)**. Ainda não há interface gráfica; ela chega na Entrega 1.
+> Status: **Entrega 1 (Interface e Dashboard)**. Início e Configurações funcionam; os demais
+> módulos aparecem como "em desenvolvimento" até suas entregas.
 > O plano completo está em [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Requisitos de desenvolvimento
@@ -41,8 +42,7 @@ pytest tests/safety     # testes de segurança (bloqueiam o merge)
 pytest --cov            # todos os testes com cobertura
 ```
 
-No Linux, desative o plugin de Qt se a máquina não tiver bibliotecas gráficas:
-`pytest -p no:pytest-qt`. Testes marcados como `windows` são pulados fora do Windows.
+Fora de uma sessão gráfica, use `QT_QPA_PLATFORM=offscreen` para os testes de interface. Testes marcados como `windows` são pulados fora do Windows.
 
 O CI (GitHub Actions, `windows-latest`) roda tudo isso a cada push e pull request.
 
@@ -52,9 +52,9 @@ O CI (GitHub Actions, `windows-latest`) roda tudo isso a cada push e pull reques
 src/pc_optimizer/
 ├── core/       Plano, Guardião, proteção, auditoria, privilégios, configurações, logs
 ├── winsys/     adaptadores do Windows (pastas conhecidas, Lixeira)
-├── services/   monitoramento e sensores (Entrega 1 em diante)
+├── services/   monitoramento do sistema (amostragem em thread própria)
 ├── modules/    funcionalidades: dashboard, limpeza, inicialização, processos...
-├── ui/         interface PySide6 (Entrega 1)
+├── ui/         interface PySide6: janela, menu, temas, páginas
 └── main.py     ponto de entrada
 tests/
 ├── safety/      garantias de que nada pessoal ou essencial é removido
