@@ -9,6 +9,7 @@ import pytest
 
 from pc_optimizer.core.audit import AuditLog
 from pc_optimizer.core.elevation import (
+    IN_PROCESS,
     SPECS,
     ElevatedRunner,
     ElevationCancelled,
@@ -26,11 +27,11 @@ from pc_optimizer.main import main
 SYS32 = Path("C:/Windows/System32")
 
 
-@pytest.mark.parametrize("op", list(Operation))
+@pytest.mark.parametrize("op", [o for o in Operation if o not in IN_PROCESS])
 def test_every_operation_has_fixed_command(op: Operation) -> None:
     volume = "c:" if SPECS[op].needs_volume else None
     command = build_command(op, volume, SYS32)
-    assert Path(command[0]).parent == SYS32
+    assert SYS32 in Path(command[0]).parents
     if volume:
         assert "C:" in command
 
@@ -162,3 +163,33 @@ def test_runner_uac_cancelled(tmp_path: Path) -> None:
 def test_runner_without_result_is_error(tmp_path: Path) -> None:
     with pytest.raises(ElevationError, match="sem resultado"):
         ElevatedRunner(tmp_path, None, lambda _e, _p: 2).run(Operation.SFC_VERIFY)
+
+
+def test_restore_point_command_is_fixed() -> None:
+    command = build_command(Operation.RESTORE_POINT, None, SYS32)
+    assert command[-1] == (
+        "Checkpoint-Computer -Description 'PC Optimizer' -RestorePointType MODIFY_SETTINGS"
+    )
+    assert "-NoProfile" in command
+
+
+def test_in_process_operation_has_no_command() -> None:
+    with pytest.raises(RefusedOperation):
+        build_command(Operation.DISK_RELIABILITY, None, SYS32)
+
+
+def test_helper_runs_in_process_handler(tmp_path: Path) -> None:
+    out = tmp_path / f"result-{'f' * 32}.json"
+    ran: list[list[str]] = []
+    code = helper_main(["disk_reliability", str(out)], tmp_path, lambda _v: None,
+                       lambda c, _t: (ran.append(c), (0, b""))[1], SYS32,  # type: ignore[func-returns-value]
+                       in_process={Operation.DISK_RELIABILITY: lambda: "[]"})  # fmt: skip
+    assert code == 0
+    assert ran == []
+    assert json.loads(out.read_text(encoding="utf-8"))["output"] == "[]"
+
+
+def test_helper_without_in_process_handler_refuses(tmp_path: Path) -> None:
+    out = tmp_path / f"result-{'9' * 32}.json"
+    helper_main(["disk_reliability", str(out)], tmp_path, lambda _v: None)
+    assert json.loads(out.read_text(encoding="utf-8"))["refused"]

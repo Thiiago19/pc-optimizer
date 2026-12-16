@@ -21,6 +21,6 @@ NAV_ENTRIES: tuple[NavEntry, ...] = (
     NavEntry("diagnostics", "Diagnóstico", "\ue95e", None),
     NavEntry("disk", "Discos", "\ueda2", None),
     NavEntry("privacy", "Privacidade", "\uea18", None),
-    NavEntry("tools", "Ferramentas", "\ue90f", 5),
+    NavEntry("tools", "Ferramentas", "\ue90f", None),
     NavEntry("settings", "Configurações", "\ue713", None),
 )

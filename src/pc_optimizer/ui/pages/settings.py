@@ -1,4 +1,4 @@
-"""Página Configurações: tema, intervalo de atualização e pasta de dados."""
+"""Página Configurações: tema, intervalo, temperatura opcional, dados e histórico."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFormLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -27,6 +29,7 @@ INTERVALS = ((500, "0,5 segundo"), (1000, "1 segundo"), (2000, "2 segundos"), (5
 class SettingsPage(QWidget):
     theme_changed = Signal(str)
     interval_changed = Signal(int)
+    gpu_temperature_changed = Signal(bool)
 
     def __init__(
         self, settings: Settings, settings_path: Path, data_dir: Path, parent: QWidget | None = None
@@ -35,7 +38,14 @@ class SettingsPage(QWidget):
         self._settings = settings
         self._path = settings_path
         self._data_dir = data_dir
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        outer.addWidget(scroll)
+        content = QWidget()
+        scroll.setWidget(content)
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(32, 28, 32, 28)
         layout.setSpacing(16)
         layout.addWidget(named(QLabel("Configurações"), "PageTitle"))
@@ -59,6 +69,16 @@ class SettingsPage(QWidget):
         form.addRow("Tema", self.theme)
         form.addRow("Atualizar métricas a cada", self.interval)
         appearance.body.addLayout(form)
+        self.gpu_temperature = QCheckBox(
+            "Mostrar temperatura da placa de vídeo NVIDIA no Início (opcional)"
+        )
+        self.gpu_temperature.setToolTip(
+            "Usa o nvidia-smi, que vem com o driver de vídeo da NVIDIA. Nenhum driver é "
+            "instalado. A temperatura do processador não está disponível nesta versão."
+        )
+        self.gpu_temperature.setChecked(settings.gpu_temperature)
+        self.gpu_temperature.toggled.connect(self._on_gpu_temperature)
+        appearance.body.addWidget(self.gpu_temperature)
         layout.addWidget(appearance)
 
         data = Card()
@@ -85,6 +105,16 @@ class SettingsPage(QWidget):
         )
         layout.addWidget(about)
         layout.addStretch(1)
+        self._layout = layout
+
+    def add_section(self, widget: QWidget) -> None:
+        """Insere uma seção antes de "Sobre"."""
+        self._layout.insertWidget(self._layout.count() - 2, widget)
+
+    def _on_gpu_temperature(self, checked: bool) -> None:
+        self._settings.gpu_temperature = checked
+        self._save()
+        self.gpu_temperature_changed.emit(checked)
 
     def _save(self) -> None:
         self._settings.save(self._path)

@@ -158,3 +158,22 @@ def test_real_diagnostics_run_without_errors() -> None:
     for key in ("reboot", "services", "bugcheck", "disk_errors"):
         assert findings[key].status is not None, findings[key]
     assert service_state("EventLog") is not None
+
+
+# --- Entrega 5: Ferramentas -------------------------------------------------------------
+
+
+def test_real_power_plans_listed() -> None:
+    from pc_optimizer.modules.tools.power import PowerPlans
+    from pc_optimizer.modules.tools.system import powercfg
+
+    plans = PowerPlans(powercfg).list()
+    assert plans
+    assert sum(p.active for p in plans) == 1
+
+
+def test_gpu_reading_does_not_fail_without_nvidia() -> None:
+    from pc_optimizer.modules.tools.gpu import read_gpu_temperatures
+
+    result = read_gpu_temperatures()
+    assert result is None or isinstance(result, list)

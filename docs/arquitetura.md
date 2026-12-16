@@ -143,6 +143,8 @@ termina. Antes de desfragmentar, consulta de novo o tipo da unidade e recusa se 
 | Otimizar SSD | `defrag X: /L` (TRIM) | sim |
 | Desfragmentar HD | `defrag X: /D /V` | sim |
 | Verificar erros | `chkdsk X:` (sem parâmetros: somente leitura) | não |
+| Criar ponto de restauração | `powershell -NoProfile -Command Checkpoint-Computer -Description 'PC Optimizer' -RestorePointType MODIFY_SETTINGS` | sim |
+| Ler dados SMART | consulta WMI `MSFT_StorageReliabilityCounter` dentro do auxiliar | não |
 
 Eventos de auditoria: `elevated_started`, `elevated_finished`, `elevated_not_started`
 (UAC recusado) e `elevated_failed`.
@@ -168,10 +170,28 @@ Tipo e saúde vêm de `MSFT_PhysicalDisk`; unidades de `MSFT_Volume` ligadas aos
 `MSFT_Partition`. Unidade composta por discos de tipos diferentes conta como tipo
 desconhecido e não recebe otimização.
 
+## Ferramentas (`modules/tools/`)
+
+- Plano de energia: `powercfg /list` (lido só por GUID, nome entre parênteses e `*`, em
+  qualquer idioma) e `powercfg /setactive <GUID>` apenas para planos listados. O plano
+  anterior fica guardado para "voltar ao anterior" e no Histórico.
+- Cache de DNS: `ipconfig /flushdns`, sem privilégio.
+- Atalhos: lista fechada de programas, consoles e páginas de Configurações do Windows.
+  Não há atalho para Registro, Serviços ou Política de Grupo.
+- Temperatura: opcional, desligada por padrão. NVIDIA via `nvidia-smi` (processo separado,
+  vem com o driver de vídeo). Discos via contadores SMART. Processador: pendente (PawnIO).
+
+## Histórico (`modules/history/`)
+
+Montado a partir da auditoria; eventos por arquivo ficam de fora. Desfazer existe para
+`startup_changed` (aplica o estado oposto na mesma entrada) e `power_plan_changed`
+(reativa o plano anterior). Cada desfazer gera um evento `undo`.
+
 ## Limitações conhecidas
 
-- Contadores SMART detalhados (horas ligado, desgaste, temperatura) exigem administrador
-  e ficam para a Entrega 5; a saúde mostrada é a informada pelo Windows.
+- Contadores SMART dependem do que cada disco informa ao Windows; pendrives e alguns
+  adaptadores USB não informam nada.
+- Temperatura do processador ainda não existe (aguardando teste do PawnIO).
 - A Central de Segurança não existe no Windows Server; lá o antivírus aparece como
   "Não verificado".
 - Operações elevadas não podem ser canceladas pelo app depois de iniciadas.

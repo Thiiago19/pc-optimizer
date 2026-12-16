@@ -26,6 +26,7 @@ class Settings:
     theme: str = "system"  # system | light | dark
     recycle_by_default: bool = True
     monitor_interval_ms: int = 1000
+    gpu_temperature: bool = False  # opcional, desligado por padrão
 
     @classmethod
     def load(cls, path: Path) -> Settings:
