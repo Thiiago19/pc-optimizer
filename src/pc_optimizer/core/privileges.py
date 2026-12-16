@@ -1,7 +1,7 @@
 """Detecção de privilégios. A janela principal nunca roda elevada.
 
-Funções que exigem administrador são sinalizadas na interface e, a partir da
-Entrega 4, executadas por um processo auxiliar elevado de propósito único.
+Funções que exigem administrador são sinalizadas na interface e executadas pelo
+auxiliar elevado de propósito único (``core/elevation.py``).
 """
 
 from __future__ import annotations

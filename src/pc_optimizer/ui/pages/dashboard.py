@@ -81,7 +81,7 @@ class HealthBanner(Card):
             )
         rows.append(
             "<p><i>Integridade do Windows, saúde dos discos, atualizações e serviços "
-            "entram no Diagnóstico (Entrega 4).</i></p>"
+            "são verificados no módulo Diagnóstico.</i></p>"
         )
         self.details.setText("".join(rows))
 

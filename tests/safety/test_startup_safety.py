@@ -16,6 +16,8 @@ from pc_optimizer.modules.startup.manager import (
 from pc_optimizer.winsys.registry import Hive
 from tests.startup_env import StartupEnv, make_startup_env
 
+pytestmark = pytest.mark.safety
+
 
 @pytest.fixture
 def senv(tmp_path: Path) -> Iterator[StartupEnv]:

@@ -16,6 +16,8 @@ from pc_optimizer.modules.processes.manager import (
 )
 from tests.startup_env import OWN_PID, ProcEnv, make_proc_env
 
+pytestmark = pytest.mark.safety
+
 
 @pytest.fixture
 def penv(tmp_path: Path) -> Iterator[ProcEnv]:

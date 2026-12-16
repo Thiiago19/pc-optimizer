@@ -36,6 +36,9 @@ class RegistryOps(Protocol):
     def get(self, hive: Hive, key: str, name: str, view: View = View.NATIVE) -> RegValue | None:
         """Um valor, ou None se não existir."""
 
+    def key_exists(self, hive: Hive, key: str, view: View = View.NATIVE) -> bool:
+        """True se a chave existir (somente leitura)."""
+
     def set_binary(self, hive: Hive, key: str, name: str, data: bytes) -> None:
         """Grava REG_BINARY, criando a chave se preciso. PermissionError sem privilégio."""
 
@@ -92,6 +95,15 @@ class WindowsRegistry:
             return None
         return RegValue(name, data, kind)
 
+    def key_exists(self, hive: Hive, key: str, view: View = View.NATIVE) -> bool:
+        if sys.platform != "win32":
+            return False
+        try:
+            with self._open(hive, key, view):
+                return True
+        except FileNotFoundError:
+            return False
+
     def set_binary(self, hive: Hive, key: str, name: str, data: bytes) -> None:
         if sys.platform != "win32":
             raise OSError("Registro disponível apenas no Windows")
@@ -115,6 +127,7 @@ class MemoryRegistry:
     def __init__(self) -> None:
         self.data: dict[tuple[Hive, View, str], dict[str, RegValue]] = {}
         self.read_only_hives: set[Hive] = set()
+        self.keys: set[tuple[Hive, View, str]] = set()
 
     def _k(self, hive: Hive, key: str, view: View) -> tuple[Hive, View, str]:
         return (hive, view, key.lower())
@@ -131,6 +144,12 @@ class MemoryRegistry:
 
     def get(self, hive: Hive, key: str, name: str, view: View = View.NATIVE) -> RegValue | None:
         return self.data.get(self._k(hive, key, view), {}).get(name.lower())
+
+    def key_exists(self, hive: Hive, key: str, view: View = View.NATIVE) -> bool:
+        return self._k(hive, key, view) in self.data or self._k(hive, key, view) in self.keys
+
+    def add_key(self, hive: Hive, key: str, view: View = View.NATIVE) -> None:
+        self.keys.add(self._k(hive, key, view))
 
     def set_binary(self, hive: Hive, key: str, name: str, data: bytes) -> None:
         if hive in self.read_only_hives:

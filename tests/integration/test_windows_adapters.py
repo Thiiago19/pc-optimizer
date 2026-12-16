@@ -115,3 +115,46 @@ def test_real_process_snapshot_marks_self_and_system(tmp_path: Path) -> None:
         assert not is_process_critical(os.getpid())
     finally:
         audit.close()
+
+
+# --- Entrega 4: Discos e Diagnóstico ----------------------------------------------------
+
+
+def test_real_storage_read_finds_system_drive() -> None:
+    import os
+
+    from pc_optimizer.modules.disks.info import StorageReader
+    from pc_optimizer.winsys import wmi
+    from pc_optimizer.winsys.registry import WindowsRegistry
+
+    snap = StorageReader(wmi.query, WindowsRegistry()).read()
+    assert snap.disks
+    letters = [v.letter for v in snap.volumes]
+    assert os.environ["SYSTEMDRIVE"].upper() in letters
+
+
+def test_real_diagnostics_run_without_errors() -> None:
+    from pc_optimizer.modules.diagnostics.checks import DiagnosticsService, DiagnosticsSources
+    from pc_optimizer.modules.disks.info import StorageReader
+    from pc_optimizer.winsys import wmi
+    from pc_optimizer.winsys.event_log import count_events
+    from pc_optimizer.winsys.registry import WindowsRegistry
+    from pc_optimizer.winsys.services import service_state
+    from pc_optimizer.winsys.windows_update import last_successful_install
+
+    registry = WindowsRegistry()
+    service = DiagnosticsService(
+        DiagnosticsSources(
+            registry=registry,
+            last_update=last_successful_install,
+            service=service_state,
+            antivirus=lambda: wmi.query(wmi.SECURITY_CENTER_NS,
+                                        "SELECT displayName, productState FROM AntiVirusProduct"),
+            events=count_events,
+            storage=StorageReader(wmi.query, registry).read,
+        )
+    )  # fmt: skip
+    findings = {f.key: f for f in service.run()}
+    for key in ("reboot", "services", "bugcheck", "disk_errors"):
+        assert findings[key].status is not None, findings[key]
+    assert service_state("EventLog") is not None

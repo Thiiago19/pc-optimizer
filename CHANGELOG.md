@@ -5,6 +5,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## [Não lançado]
 
 ### Adicionado
+- Entrega 4 (Diagnóstico e Discos): auxiliar elevado de propósito único, aberto com UAC
+  a cada operação, com lista fechada de comandos do próprio Windows (SFC, DISM, defrag,
+  CHKDSK), validação da unidade e auditoria.
+- Diagnóstico somente leitura: reinicialização pendente, última atualização instalada,
+  serviços essenciais, proteção antivírus, saúde dos discos, TRIM e eventos dos últimos
+  7 dias (telas azuis, erros de disco, WHEA, desligamentos inesperados). Cada item mostra
+  valor, critério e orientação; o que não pôde ser lido aparece como "Não verificado".
+- Integridade do Windows: verificar (SFC /VERIFYONLY, DISM /CheckHealth e /ScanHealth)
+  separado de reparar (SFC /SCANNOW, DISM /RestoreHealth), sempre com confirmação.
+- Discos: discos físicos (SSD/HD, conexão, saúde), unidades, TRIM, análise de
+  fragmentação, verificação de erros somente leitura e otimização por tipo: TRIM para
+  SSD, desfragmentação só para HD confirmado (verificado de novo pelo auxiliar).
 - Entrega 3 (Inicialização e Processos): lista de programas de inicialização (Run do
   usuário e do computador, 32 bits, pastas Inicializar, RunOnce e tarefas agendadas),
   com fabricante, descrição, versão e local da configuração.
