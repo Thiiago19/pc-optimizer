@@ -1,0 +1,4 @@
+# Dependências de execução (versões travadas na Entrega 6, antes do build)
+PySide6>=6.11,<6.12
+psutil>=7.0
+pywin32>=310; sys_platform == "win32"
