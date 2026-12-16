@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -44,6 +44,8 @@ class Operation(StrEnum):
     DISK_RETRIM = "disk_retrim"
     DISK_DEFRAG_HDD = "disk_defrag_hdd"
     CHKDSK_READONLY = "chkdsk_readonly"
+    RESTORE_POINT = "restore_point"
+    DISK_RELIABILITY = "disk_reliability"
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +111,22 @@ SPECS: dict[Operation, OperationSpec] = {
         "Não corrige nada.",
         False, True, 3600,
     ),
+    Operation.RESTORE_POINT: OperationSpec(
+        "Criar ponto de restauração",
+        "Cria um ponto de restauração do sistema chamado 'PC Optimizer'. O Windows "
+        "cria no máximo um por dia; se já existir um recente, ele avisa e não cria outro.",
+        True, False, 900,
+    ),
+    Operation.DISK_RELIABILITY: OperationSpec(
+        "Ler dados SMART dos discos",
+        "Lê os contadores de confiabilidade (temperatura, desgaste, horas ligado, erros) "
+        "informados pelos discos ao Windows. Só leitura.",
+        False, False, 120,
+    ),
 }  # fmt: skip
+
+# Operações feitas dentro do próprio auxiliar (sem programa externo).
+IN_PROCESS = frozenset({Operation.DISK_RELIABILITY})
 
 # Códigos de saída documentados do CHKDSK.
 CHKDSK_EXIT = {
@@ -174,6 +191,9 @@ def build_command(op: Operation, volume: str | None, system32: Path) -> list[str
     defrag = str(system32 / "defrag.exe")
     chkdsk = str(system32 / "chkdsk.exe")
     image = [dism, "/Online", "/Cleanup-Image"]
+    if op in IN_PROCESS:
+        raise RefusedOperation("operação executada dentro do auxiliar")
+    powershell = str(system32 / "WindowsPowerShell" / "v1.0" / "powershell.exe")
     commands: dict[Operation, list[str]] = {
         Operation.SFC_VERIFY: [sfc, "/VERIFYONLY"],
         Operation.SFC_REPAIR: [sfc, "/SCANNOW"],
@@ -184,7 +204,12 @@ def build_command(op: Operation, volume: str | None, system32: Path) -> list[str
         Operation.DISK_RETRIM: [defrag, str(vol), "/L"],
         Operation.DISK_DEFRAG_HDD: [defrag, str(vol), "/D", "/V"],
         Operation.CHKDSK_READONLY: [chkdsk, str(vol)],
-    }
+        Operation.RESTORE_POINT: [
+            powershell, "-NoProfile", "-NonInteractive", "-Command",
+            "Checkpoint-Computer -Description 'PC Optimizer' "
+            "-RestorePointType MODIFY_SETTINGS",
+        ],
+    }  # fmt: skip
     return commands[op]
 
 
@@ -220,6 +245,7 @@ def helper_main(
     media_type_of: Callable[[str], str | None],
     run: Callable[[list[str], int], tuple[int, bytes]] | None = None,
     system32: Path | None = None,
+    in_process: Mapping[Operation, Callable[[], str]] | None = None,
 ) -> int:
     """Executa um pedido e grava o resultado. Retorna o código de saída do auxiliar."""
     if len(args) not in (2, 3):
@@ -245,9 +271,17 @@ def helper_main(
                     "a unidade não foi confirmada como HD; desfragmentação não é feita em "
                     "SSD nem em unidade de tipo desconhecido"
                 )
-        command = build_command(op, volume, system32 or _system32())
-        returncode, raw = (run or _run)(command, SPECS[op].timeout_s)
-        output = decode_output(raw, _oem_codepage())
+        if op in IN_PROCESS:
+            validate_volume(volume, SPECS[op].needs_volume)
+            handler = (in_process or {}).get(op)
+            if handler is None:
+                raise RefusedOperation("operação indisponível neste auxiliar")
+            output = handler()
+            returncode = 0
+        else:
+            command = build_command(op, volume, system32 or _system32())
+            returncode, raw = (run or _run)(command, SPECS[op].timeout_s)
+            output = decode_output(raw, _oem_codepage())
     except RefusedOperation as exc:
         refused = str(exc)
     except subprocess.TimeoutExpired:

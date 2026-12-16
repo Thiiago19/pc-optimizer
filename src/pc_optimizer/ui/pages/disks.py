@@ -18,13 +18,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pc_optimizer.core.elevation import Operation
+from pc_optimizer.core.elevation import SPECS, Operation, OperationResult
 from pc_optimizer.modules.disks.info import (
     MediaType,
     StorageSnapshot,
     Volume,
     optimization_for,
 )
+from pc_optimizer.modules.disks.reliability import DiskReliability, from_json
 from pc_optimizer.ui.elevated import ElevatedController, Runner
 from pc_optimizer.ui.widgets import Card, named
 from pc_optimizer.ui.worker import Task, start
@@ -59,6 +60,10 @@ class DisksPage(QWidget):
         self.snapshot: StorageSnapshot | None = None
         self.elevated = ElevatedController(runner, self)
         self.elevated.busy_changed.connect(self._on_elevated_busy)
+        self._show_dialog = self.elevated.show_result
+        self.elevated.show_result = self._on_result
+        self.reliability: dict[int, DiskReliability] = {}
+        self._smart_read = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(32, 28, 32, 28)
@@ -78,13 +83,20 @@ class DisksPage(QWidget):
         top = QHBoxLayout()
         self.refresh_btn = QPushButton("Atualizar")
         self.refresh_btn.clicked.connect(self.refresh)
+        self.smart_btn = QPushButton("Ler dados SMART (temperatura e desgaste)")
+        self.smart_btn.setToolTip(SPECS[Operation.DISK_RELIABILITY].description)
+        self.smart_btn.clicked.connect(lambda: self.elevated.request(Operation.DISK_RELIABILITY))
         self.status = named(QLabel(""), "Muted")
         top.addWidget(self.refresh_btn)
+        top.addWidget(self.smart_btn)
         top.addWidget(self.status, 1)
         layout.addLayout(top)
 
         layout.addWidget(named(QLabel("Discos físicos"), "SectionTitle"))
-        self.disks = _table(["Disco", "Tipo", "Conexão", "Tamanho", "Saúde"])
+        self.disks = _table(
+            ["Disco", "Tipo", "Conexão", "Tamanho", "Saúde", "Temperatura", "Desgaste",
+             "Horas ligado", "SMART"]
+        )  # fmt: skip
         self.disks.setMaximumHeight(170)
         layout.addWidget(self.disks)
 
@@ -147,11 +159,7 @@ class DisksPage(QWidget):
         self.refresh_btn.setEnabled(True)
         self.snapshot = snap
         self.disks.setRowCount(len(snap.disks))
-        for r, disk in enumerate(snap.disks):
-            disk_cells = (disk.name, disk.media.label, disk.bus, format_bytes(disk.size),
-                     disk.health.label)  # fmt: skip
-            for c, text in enumerate(disk_cells):
-                self.disks.setItem(r, c, QTableWidgetItem(text))
+        self._fill_disks()
         self.volumes.setRowCount(len(snap.volumes))
         for r, vol in enumerate(snap.volumes):
             cells = (
@@ -173,6 +181,45 @@ class DisksPage(QWidget):
         if snap.volumes and not self.volumes.selectionModel().hasSelection():
             self.volumes.selectRow(0)
         self._update_actions()
+
+    def _fill_disks(self) -> None:
+        if self.snapshot is None:
+            return
+        self.disks.setRowCount(len(self.snapshot.disks))
+        for r, disk in enumerate(self.snapshot.disks):
+            rel = self.reliability.get(disk.number)
+            smart = "Não informado pelo disco" if self._smart_read else "Ler com o botão acima"
+            temp = wear = hours = "—"
+            if rel is not None:
+                _status, reasons = rel.evaluate()
+                smart = "; ".join(reasons) if reasons else "Sem alertas"
+                temp = f"{rel.temperature} °C" if rel.temperature is not None else "não informa"
+                wear = f"{rel.wear}%" if rel.wear is not None else "não informa"
+                hours = (f"{rel.power_on_hours:,}".replace(",", ".")
+                         if rel.power_on_hours is not None else "não informa")  # fmt: skip
+            cells = (disk.name, disk.media.label, disk.bus, format_bytes(disk.size),
+                     disk.health.label, temp, wear, hours, smart)  # fmt: skip
+            for c, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setToolTip(text)
+                self.disks.setItem(r, c, item)
+
+    def _on_result(self, result: OperationResult) -> None:
+        if result.operation != Operation.DISK_RELIABILITY:
+            self._show_dialog(result)
+            return
+        if not result.ok:
+            self.elevated.notify(result.summary())
+            return
+        try:
+            self.reliability = {r.device_id: r for r in from_json(result.output)}
+            self._smart_read = True
+        except (ValueError, TypeError) as exc:
+            self.elevated.notify(f"Resposta inesperada do Windows: {exc}")
+            return
+        if not self.reliability:
+            self.elevated.notify("Os discos não informaram contadores SMART ao Windows.")
+        self._fill_disks()
 
     # --- Seleção e ações ---------------------------------------------------------------
 
@@ -241,4 +288,5 @@ class DisksPage(QWidget):
     def _on_elevated_busy(self, busy: bool, text: str) -> None:
         self.elevated_status.setText(f"Em andamento: {text}…" if busy else text)
         self.refresh_btn.setEnabled(not busy)
+        self.smart_btn.setEnabled(not busy)
         self._update_actions()

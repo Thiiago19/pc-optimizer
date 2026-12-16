@@ -44,8 +44,16 @@ def run_helper(args: list[str]) -> int:
     result_dir = Path(args[-1]).parent if args else Path()
     if result_dir.name != "helper" or result_dir.parent.name != APP_DIR_NAME:
         return 2
+    from pc_optimizer.core.elevation import Operation
+    from pc_optimizer.modules.disks.reliability import collect_json
+
     reader = StorageReader(query, WindowsRegistry())
-    return helper_main(args, result_dir, reader.media_type_of)
+    return helper_main(
+        args,
+        result_dir,
+        reader.media_type_of,
+        in_process={Operation.DISK_RELIABILITY: lambda: collect_json(query)},
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

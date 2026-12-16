@@ -24,16 +24,24 @@ from pc_optimizer.modules.cleaner.categories import (
 from pc_optimizer.modules.cleaner.engine import CleanupEngine
 from pc_optimizer.modules.diagnostics.checks import DiagnosticsService, DiagnosticsSources
 from pc_optimizer.modules.disks.info import StorageReader
+from pc_optimizer.modules.history.service import HistoryService
 from pc_optimizer.modules.privacy.browsers import detect_profiles, running_process_names
 from pc_optimizer.modules.processes.manager import ProcessManager
 from pc_optimizer.modules.startup.manager import StartupFolders, StartupManager
+from pc_optimizer.modules.tools.gpu import GpuTemperature
+from pc_optimizer.modules.tools.power import PowerPlans
+from pc_optimizer.modules.tools.shortcuts import open_tool
+from pc_optimizer.modules.tools.system import flush_dns, powercfg
 from pc_optimizer.services.monitor import MonitorService, SystemSnapshot
 from pc_optimizer.ui.main_window import MainWindow
 from pc_optimizer.ui.pages.cleanup import CleanupDeps, CleanupPage
 from pc_optimizer.ui.pages.diagnostics import DiagnosticsPage
 from pc_optimizer.ui.pages.disks import DisksPage
+from pc_optimizer.ui.pages.history import HistoryCard
 from pc_optimizer.ui.pages.processes import ProcessesPage
 from pc_optimizer.ui.pages.startup import StartupPage
+from pc_optimizer.ui.pages.tools import ToolsPage
+from pc_optimizer.ui.temperature import GpuTemperatureFeed
 from pc_optimizer.ui.theme import apply_theme
 from pc_optimizer.winsys import known_folders, wmi
 from pc_optimizer.winsys.event_log import count_events
@@ -74,6 +82,16 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
     registry = WindowsRegistry()
     storage = StorageReader(wmi.query, registry)
     runner = ElevatedRunner(data_dir / "helper", audit)
+    startup = StartupManager(
+        registry,
+        StartupFolders.detect(),
+        audit,
+        data_dir / "backups" / "startup.json",
+        tasks=startup_tasks,
+        details=file_details,
+        shortcut=resolve_shortcut,
+    )
+    power = PowerPlans(powercfg, audit)
     diagnostics = DiagnosticsService(
         DiagnosticsSources(
             registry=registry,
@@ -114,24 +132,15 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
                 "Programas que abrem sozinhos ao entrar no Windows ficam no módulo Inicialização.",
             ),
         ),
-        "startup": StartupPage(
-            StartupManager(
-                registry,
-                StartupFolders.detect(),
-                audit,
-                data_dir / "backups" / "startup.json",
-                tasks=startup_tasks,
-                details=file_details,
-                shortcut=resolve_shortcut,
-            ),
-            reveal=reveal_in_explorer,
-        ),
+        "startup": StartupPage(startup, reveal=reveal_in_explorer),
         "processes": ProcessesPage(
             ProcessManager(audit, critical_check=is_process_critical),
             reveal=reveal_in_explorer,
         ),
         "diagnostics": DiagnosticsPage(diagnostics, runner),
         "disk": DisksPage(storage.read, runner),
+        "tools": ToolsPage(runner, power, flush_dns, open_tool, audit),
+        "history": HistoryCard(HistoryService(audit, startup, power)),
     }
 
 
@@ -149,7 +158,10 @@ def build(argv: list[str] | None = None, start_monitor: bool = True) -> Applicat
     settings_path = data_dir / "settings.json"
     settings = Settings.load(settings_path)
 
-    window = MainWindow(settings, settings_path, data_dir, build_module_pages(data_dir))
+    pages = build_module_pages(data_dir)
+    history = pages.pop("history")
+    window = MainWindow(settings, settings_path, data_dir, pages)
+    window.settings_page.add_section(history)
     system_drive = (
         (os.environ.get("SYSTEMDRIVE") or "C:") + "\\" if sys.platform == "win32" else "/"
     )
@@ -170,6 +182,20 @@ def build(argv: list[str] | None = None, start_monitor: bool = True) -> Applicat
     qt.styleHints().colorSchemeChanged.connect(
         lambda _scheme: app.set_theme(settings.theme) if settings.theme == "system" else None
     )
+    gpu = GpuTemperatureFeed(parent=window)
+
+    def on_gpu(readings: list[GpuTemperature] | None, error: str) -> None:
+        window.dashboard.set_gpu_temperature(readings, enabled=gpu.active, error=error)
+
+    def set_gpu(enabled: bool) -> None:
+        gpu.set_enabled(enabled)
+        if not enabled:
+            window.dashboard.set_gpu_temperature(None, enabled=False)
+
+    gpu.reading.connect(on_gpu)
+    window.settings_page.gpu_temperature_changed.connect(set_gpu)
+    if settings.gpu_temperature and start_monitor:
+        set_gpu(True)
     qt.aboutToQuit.connect(app.shutdown)
     app.set_theme(settings.theme)
     if start_monitor:

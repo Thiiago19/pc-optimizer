@@ -19,9 +19,10 @@ from PySide6.QtWidgets import (
 )
 
 from pc_optimizer.modules.dashboard.health import HealthEvaluator, HealthReport, Status
+from pc_optimizer.modules.tools.gpu import GpuTemperature
 from pc_optimizer.services.monitor import SystemSnapshot
 from pc_optimizer.ui.theme import LIGHT, Palette, status_color
-from pc_optimizer.ui.widgets import Card, MetricCard, PendingCard, named, repolish
+from pc_optimizer.ui.widgets import Card, MetricCard, named, repolish
 from pc_optimizer.utils.formatting import format_bytes, format_percent, format_rate, format_uptime
 
 HISTORY_POINTS = 60
@@ -209,10 +210,8 @@ class DashboardPage(QWidget):
         self.processes = MetricCard("Processos em execução")
         self.startup = MetricCard("Programas na inicialização")
         self.startup.set("…", "Lendo as entradas de inicialização")
-        self.temperature = PendingCard(
-            "Temperatura",
-            "Recurso opcional, previsto para a Entrega 5. Desligado por padrão.",
-        )
+        self.temperature = MetricCard("Temperatura da placa de vídeo")
+        self.set_gpu_temperature(None, enabled=False)
         cards = (
             self.cpu,
             self.memory,
@@ -280,6 +279,22 @@ class DashboardPage(QWidget):
         report = self.evaluator.evaluate(snap)
         self.last_report = report
         self.health.show_report(report)
+
+    def set_gpu_temperature(
+        self, readings: list[GpuTemperature] | None, enabled: bool = True, error: str = ""
+    ) -> None:
+        """Temperatura opcional (NVIDIA). Desligada por padrão."""
+        if not enabled:
+            self.temperature.set("Desligada", "Opcional: ative em Configurações")
+        elif error:
+            self.temperature.set("—", f"Não foi possível ler: {error}")
+        elif readings is None:
+            self.temperature.set("—", "Nenhuma placa NVIDIA encontrada")
+        elif not readings:
+            self.temperature.set("—", "A placa não informou a temperatura")
+        else:
+            hottest = max(readings, key=lambda r: r.celsius)
+            self.temperature.set(f"{hottest.celsius} °C", hottest.name)
 
     def set_startup_count(self, count: int | None) -> None:
         """Contagem de programas ativos na inicialização (None = não foi possível ler)."""

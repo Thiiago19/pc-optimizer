@@ -5,6 +5,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## [Não lançado]
 
 ### Adicionado
+- Entrega 5 (Ferramentas e Configurações): ponto de restauração (pelo auxiliar
+  elevado), troca de plano de energia com "voltar ao anterior", limpar cache de DNS e
+  atalhos para 10 ferramentas do próprio Windows.
+- Discos: leitura dos contadores SMART (temperatura, desgaste, horas ligado, erros não
+  corrigidos) pelo auxiliar elevado; campos que o disco não informa aparecem assim.
+- Temperatura da placa de vídeo NVIDIA no Início, opcional e desligada por padrão, pelo
+  nvidia-smi do driver de vídeo (nenhum driver é instalado). Temperatura do processador
+  fica para depois do teste do PawnIO.
+- Configurações: histórico de operações a partir da auditoria, com desfazer para
+  inicialização e plano de energia.
 - Entrega 4 (Diagnóstico e Discos): auxiliar elevado de propósito único, aberto com UAC
   a cada operação, com lista fechada de comandos do próprio Windows (SFC, DISM, defrag,
   CHKDSK), validação da unidade e auditoria.
