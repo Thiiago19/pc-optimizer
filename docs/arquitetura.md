@@ -187,6 +187,25 @@ Montado a partir da auditoria; eventos por arquivo ficam de fora. Desfazer exist
 `startup_changed` (aplica o estado oposto na mesma entrada) e `power_plan_changed`
 (reativa o plano anterior). Cada desfazer gera um evento `undo`.
 
+## Distribuição (`packaging/`)
+
+- `build.py` compila `packaging/launcher.py` com Nuitka 4.4.3 em modo standalone
+  (pasta autônoma, não onefile: abre mais rápido e não extrai nada em `%TEMP%`), sem
+  console, com o plugin do PySide6 e os módulos do pywin32 importados dentro de funções.
+- Executável compilado: `is_frozen()` (`sys.frozen` ou `__compiled__` do Nuitka). O
+  auxiliar elevado passa a ser o próprio `PCOptimizer.exe --helper ...`.
+- Versão portátil: com `portable.flag` ao lado do executável compilado, `app_data_dir()`
+  vira `<pasta do exe>\PCOptimizer`. O nome da pasta é o mesmo da instalada, então a
+  verificação do auxiliar (`...\PCOptimizer\helper`) continua igual. Rodando como script,
+  a marca é ignorada.
+- Instalador (`installer.iss`): `PrivilegesRequired=lowest`, x64, Windows 10+, em
+  `{autopf}` (por usuário: `%LOCALAPPDATA%\Programs`). Não há exclusão em massa na pasta
+  de destino nem nos dados do usuário; a desinstalação remove só os arquivos instalados.
+- `--self-test <json>`: monta a janela com dados numa pasta temporária, espera as
+  leituras em segundo plano e grava o resultado. O workflow `release.yml` roda o
+  autoteste na pasta compilada e na versão instalada, roda `--helper disk_reliability`
+  (só leitura) e confere que a desinstalação preserva `%LOCALAPPDATA%\PCOptimizer`.
+
 ## Limitações conhecidas
 
 - Contadores SMART dependem do que cada disco informa ao Windows; pendrives e alguns
@@ -195,6 +214,10 @@ Montado a partir da auditoria; eventos por arquivo ficam de fora. Desfazer exist
 - A Central de Segurança não existe no Windows Server; lá o antivírus aparece como
   "Não verificado".
 - Operações elevadas não podem ser canceladas pelo app depois de iniciadas.
+- O executável não é assinado: o SmartScreen pode avisar na primeira execução e
+  antivírus às vezes estranham executáveis compilados sem assinatura.
+- O caminho com UAC real (pedido de elevação a partir do app) não roda no CI, porque o
+  runner já é administrador; lá o auxiliar é testado chamado diretamente.
 
 - Tarefas agendadas e `RunOnce` são só consultadas nesta versão.
 - Encerrar processo não força o fechamento: um programa que não responde em 5 s

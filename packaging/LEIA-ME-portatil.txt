@@ -1,0 +1,23 @@
+PC Optimizer - versão portátil
+
+Como usar
+- Extraia a pasta PCOptimizer inteira para onde quiser (por exemplo, um pendrive
+  ou C:\Ferramentas). Não rode direto de dentro do zip.
+- Abra PCOptimizer.exe. Não é preciso instalar nada nem ter Python.
+
+Onde ficam os dados
+- Por causa do arquivo portable.flag, configurações, histórico de alterações,
+  backups (para desfazer) e logs ficam na pasta PCOptimizer, ao lado do .exe.
+- Para levar o programa para outro lugar, mova a pasta toda.
+- Apagar o arquivo portable.flag faz o programa usar a pasta do usuário
+  (%LOCALAPPDATA%\PCOptimizer), igual à versão instalada.
+
+Avisos
+- O executável não tem assinatura digital. O Windows SmartScreen pode mostrar
+  "O Windows protegeu o computador". Para abrir: "Mais informações" e
+  "Executar assim mesmo". Só faça isso com um arquivo baixado do seu próprio
+  repositório.
+- Escolha uma pasta em que sua conta possa gravar. Em Arquivos de Programas o
+  Windows bloqueia a gravação sem administrador.
+- Operações que pedem administrador (SFC, DISM, otimização de disco, ponto de
+  restauração) abrem o aviso do Windows (UAC) a cada uso.

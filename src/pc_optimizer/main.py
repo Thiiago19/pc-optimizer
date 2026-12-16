@@ -6,6 +6,7 @@ import logging
 import platform
 import struct
 import sys
+from pathlib import Path
 
 from pc_optimizer import APP_NAME, __version__
 from pc_optimizer.core.logging_setup import configure_logging
@@ -39,8 +40,6 @@ def run_helper(args: list[str]) -> int:
     # O arquivo de resultado fica em <pasta do app>\helper. Quando o administrador é
     # outra conta, a pasta do app é a do usuário que pediu; por isso o nome é conferido
     # em vez de comparar com a pasta da conta elevada.
-    from pathlib import Path
-
     result_dir = Path(args[-1]).parent if args else Path()
     if result_dir.name != "helper" or result_dir.parent.name != APP_DIR_NAME:
         return 2
@@ -56,10 +55,66 @@ def run_helper(args: list[str]) -> int:
     )
 
 
+def self_test(out: Path, data_dir: Path | None = None) -> bool:
+    """Autoteste do executável: carrega todos os módulos e monta a janela sem exibi-la.
+
+    Serve para conferir, no build, que o pacote compilado tem tudo de que precisa
+    (Qt, plugins, pywin32, psutil). Não altera nada no sistema; os dados ficam numa
+    pasta temporária. O resultado vai para um arquivo JSON porque o executável não
+    tem console.
+    """
+    import json
+    import tempfile
+    import traceback
+
+    from pc_optimizer.core.settings import is_frozen, portable_data_dir
+
+    report: dict[str, object] = {
+        "version": __version__,
+        "frozen": is_frozen(),
+        "portable": portable_data_dir() is not None,
+        "python": sys.version,
+    }
+    try:
+        problem = check_environment()
+        if problem:
+            raise RuntimeError(problem)
+        import os
+
+        # Sem tela: a janela é montada, mas não aparece.
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import QThreadPool
+
+        from pc_optimizer.app import build
+
+        # ignore_cleanup_errors: no Windows, o banco da auditoria pode continuar aberto.
+        with tempfile.TemporaryDirectory(
+            prefix="pcopt-selftest-", ignore_cleanup_errors=True
+        ) as tmp:
+            app = build(["pc_optimizer"], False, data_dir or Path(tmp))
+            report["pages"] = sorted(app.window.pages)
+            # Leituras em segundo plano disparadas na montagem (ex.: Inicialização).
+            QThreadPool.globalInstance().waitForDone(60_000)
+            app.qt.processEvents()
+            app.window.close()
+            app.shutdown()
+        report["ok"] = True
+    except Exception as exc:  # o autoteste relata qualquer falha
+        report["ok"] = False
+        report["error"] = f"{type(exc).__name__}: {exc}"
+        report["traceback"] = traceback.format_exc()
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return bool(report["ok"])
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--helper"]:
         return run_helper(args[1:])
+    if args[:1] == ["--self-test"]:
+        if len(args) != 2:
+            return 2
+        return 0 if self_test(Path(args[1])) else 1
     data_dir = app_data_dir()
     configure_logging(data_dir / "logs")
     log.info("%s %s em %s (admin=%s)", APP_NAME, __version__, platform.platform(), is_admin())

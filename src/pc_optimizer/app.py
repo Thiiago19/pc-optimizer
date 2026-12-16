@@ -144,7 +144,9 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
     }
 
 
-def build(argv: list[str] | None = None, start_monitor: bool = True) -> Application:
+def build(
+    argv: list[str] | None = None, start_monitor: bool = True, data_dir: Path | None = None
+) -> Application:
     qt = QApplication.instance()
     if not isinstance(qt, QApplication):
         QApplication.setHighDpiScaleFactorRoundingPolicy(
@@ -154,7 +156,8 @@ def build(argv: list[str] | None = None, start_monitor: bool = True) -> Applicat
     qt.setApplicationName(APP_NAME)
     qt.setApplicationVersion(__version__)
 
-    data_dir = app_data_dir()
+    if data_dir is None:
+        data_dir = app_data_dir()
     settings_path = data_dir / "settings.json"
     settings = Settings.load(settings_path)
 

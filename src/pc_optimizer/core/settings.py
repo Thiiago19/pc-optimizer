@@ -12,8 +12,36 @@ from typing import Any
 APP_DIR_NAME = "PCOptimizer"
 
 
+PORTABLE_FLAG = "portable.flag"
+
+
+def is_frozen() -> bool:
+    """True quando roda como executável compilado (Nuitka) e não como script Python."""
+    return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
+
+
+def portable_data_dir(executable: Path | None = None) -> Path | None:
+    """Pasta de dados da versão portátil, ou None se não for a versão portátil.
+
+    A versão portátil é o executável compilado com o arquivo portable.flag ao lado.
+    Os dados ficam numa pasta PCOptimizer junto do executável, e nada vai para o
+    perfil do usuário. Rodando como script, a marca é ignorada.
+    """
+    if executable is None:
+        if not is_frozen():
+            return None
+        executable = Path(sys.executable)
+    folder = executable.resolve().parent
+    if (folder / PORTABLE_FLAG).is_file():
+        return folder / APP_DIR_NAME
+    return None
+
+
 def app_data_dir() -> Path:
     """Pasta de dados do app (configurações, auditoria, backups, logs)."""
+    portable = portable_data_dir()
+    if portable is not None:
+        return portable
     if sys.platform == "win32":
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     else:

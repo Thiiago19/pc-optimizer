@@ -330,8 +330,9 @@ def helper_launch_command(op: Operation, volume: str | None, result: Path) -> tu
     if volume is not None:
         params.append(volume)
     params.append(str(result))
-    frozen = getattr(sys, "frozen", False) or "__compiled__" in globals()
-    if frozen:
+    from pc_optimizer.core.settings import is_frozen
+
+    if is_frozen():
         return sys.executable, subprocess.list2cmdline(params)
     return sys.executable, subprocess.list2cmdline(["-m", "pc_optimizer", *params])
 
