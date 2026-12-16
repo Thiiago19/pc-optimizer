@@ -116,6 +116,14 @@ def stylesheet(p: Palette) -> str:
     QComboBox {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 6px;
                  padding: 4px 8px; min-width: 160px; }}
     QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
+    QTreeWidget, QTableWidget {{ background: {p.surface}; border: 1px solid {p.border};
+                   border-radius: 8px; alternate-background-color: {p.surface_alt}; }}
+    QTreeWidget::item, QTableWidget::item {{ padding: 6px 4px; }}
+    QTreeWidget::item:selected, QTableWidget::item:selected {{ background: {p.surface_alt};
+                   color: {p.text}; }}
+    QHeaderView::section {{ background: {p.surface}; color: {p.text_muted}; border: none;
+                   border-bottom: 1px solid {p.border}; padding: 6px 4px; }}
+    QCheckBox::indicator {{ width: 16px; height: 16px; }}
     QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
     QScrollBar::handle:vertical {{ background: {p.border}; border-radius: 4px; min-height: 32px; }}
     QScrollBar::handle:vertical:hover {{ background: {p.text_muted}; }}

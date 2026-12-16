@@ -76,7 +76,33 @@ Diagnóstico (Entrega 4).
 - Módulos ainda não implementados usam `PlaceholderPage`, que diz em qual entrega chegam
   e não tem botões.
 
+## Limpeza e Privacidade (`modules/cleaner/`, `modules/privacy/`)
+
+`CleanupEngine.analyze` só lê o disco: percorre as raízes de cada regra sem seguir links
+nem junções e passa cada arquivo por `Guardian.validate`. `build_plans` monta os Planos
+das categorias escolhidas; a interface pede confirmação e cria as aprovações; `execute`
+entrega tudo ao Guardião e o relatório HTML vai para `%LOCALAPPDATA%\PCOptimizer\reports`.
+
+| Categoria | Pasta | Filtro | Idade mínima | Admin |
+| --- | --- | --- | --- | --- |
+| Temporários do Windows | `Windows\Temp` | — | 24 h | sim |
+| Temporários do usuário | `%TEMP%` | — | 24 h | não |
+| Cache de aplicações | `D3DSCache`, `INetCache`, `CrashDumps` | só `.dmp` em CrashDumps | 1 h / 24 h | não |
+| Cache de navegadores | `Cache`, `Code Cache`, `GPUCache` (Chromium), `cache2` (Firefox) | navegador fechado | — | não |
+| Lixeira | todas as unidades | aprovação própria, irreversível | — | não |
+| Logs antigos | `Windows\Logs` | só `.log` e `.etl` | 30 dias | sim |
+| Miniaturas | `Explorer` | só `thumbcache_*.db`, sem subpastas | — | não |
+| Instalação | `SoftwareDistribution\Download` | — | 10 dias | sim |
+| Histórico (Privacidade) | pasta do perfil Chromium | só `History`, `Visited Links`, `Top Sites`, `Shortcuts` e diários | — | não |
+
+Lixeira e Histórico vêm desmarcados por padrão. O histórico do Firefox não é removido
+porque fica no mesmo arquivo dos favoritos.
+
 ## Limitações conhecidas
+
+- Pastas que exigem administrador são listadas como não analisadas; o auxiliar elevado
+  chega na Entrega 4.
+- Pastas vazias deixadas pela limpeza não são removidas.
 
 - Envio para a Lixeira usa `SHFileOperationW`. Quando o arquivo não cabe na Lixeira,
   o Windows mostra um aviso antes de apagar definitivamente.

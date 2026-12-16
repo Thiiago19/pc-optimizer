@@ -14,13 +14,13 @@ class NavEntry:
 
 
 NAV_ENTRIES: tuple[NavEntry, ...] = (
-    NavEntry("home", "Início", "", None),
-    NavEntry("cleaner", "Limpeza", "", 2),
-    NavEntry("startup", "Inicialização", "", 3),
-    NavEntry("processes", "Processos", "", 3),
-    NavEntry("diagnostics", "Diagnóstico", "", 4),
-    NavEntry("disk", "Discos", "", 4),
-    NavEntry("privacy", "Privacidade", "", 2),
-    NavEntry("tools", "Ferramentas", "", 5),
-    NavEntry("settings", "Configurações", "", None),
+    NavEntry("home", "Início", "\ue80f", None),
+    NavEntry("cleaner", "Limpeza", "\uea99", None),
+    NavEntry("startup", "Inicialização", "\ue7e8", 3),
+    NavEntry("processes", "Processos", "\ue9f5", 3),
+    NavEntry("diagnostics", "Diagnóstico", "\ue95e", 4),
+    NavEntry("disk", "Discos", "\ueda2", 4),
+    NavEntry("privacy", "Privacidade", "\uea18", None),
+    NavEntry("tools", "Ferramentas", "\ue90f", 5),
+    NavEntry("settings", "Configurações", "\ue713", None),
 )

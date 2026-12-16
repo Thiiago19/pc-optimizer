@@ -19,10 +19,12 @@ from time import time_ns
 
 from pc_optimizer.core.audit import AuditLog
 from pc_optimizer.core.plan import Approval, DeleteMode, Plan, PlanItem
-from pc_optimizer.core.protection import ProtectionPolicy, is_within
+from pc_optimizer.core.protection import ProtectionPolicy, is_within, normalize
 from pc_optimizer.winsys.fileops import FileOps
+from pc_optimizer.winsys.recycle_bin import RecycleBinOps
 
 _FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+RECYCLE_BIN_MODULE = "recycle_bin"
 
 
 class ApprovalError(PermissionError):
@@ -31,11 +33,16 @@ class ApprovalError(PermissionError):
 
 @dataclass(frozen=True, slots=True)
 class CleanupRule:
-    """Lista de permissão: onde uma categoria de limpeza pode atuar.
+    """Lista de permissão: onde e o que uma categoria de limpeza pode remover.
 
-    ``roots`` são as únicas pastas em que a regra atua. ``allowed_extensions`` libera
-    extensões que normalmente são consideradas pessoais (ex.: ``.db`` para o cache de
-    miniaturas). ``min_age`` evita remover arquivos em uso recente.
+    - ``roots``: únicas pastas em que a regra atua.
+    - ``recursive``: se False, só arquivos diretamente dentro de uma raiz.
+    - ``min_age``: evita remover arquivos em uso recente.
+    - ``allowed_extensions``: libera extensões normalmente tratadas como pessoais
+      (ex.: ``.db`` para o cache de miniaturas). Nunca libera locais protegidos.
+    - ``only_extensions``: se definido, só arquivos com essas extensões.
+    - ``file_prefixes`` / ``file_names``: se definidos, o nome do arquivo precisa
+      começar com um prefixo ou ser exatamente um dos nomes.
     """
 
     rule_id: str
@@ -44,6 +51,17 @@ class CleanupRule:
     min_age: timedelta = timedelta(hours=24)
     allowed_extensions: frozenset[str] = frozenset()
     file_prefixes: tuple[str, ...] = ()
+    only_extensions: frozenset[str] = frozenset()
+    file_names: frozenset[str] = frozenset()
+    recursive: bool = True
+
+    def name_allowed(self, path: Path) -> bool:
+        name = path.name.lower()
+        if self.file_names and name not in {n.lower() for n in self.file_names}:
+            return False
+        if self.file_prefixes and not name.startswith(tuple(p.lower() for p in self.file_prefixes)):
+            return False
+        return not (self.only_extensions and path.suffix.lower() not in self.only_extensions)
 
 
 class Outcome(StrEnum):
@@ -132,9 +150,12 @@ class Guardian:
         if not any(is_within(path, root) for root in rule.roots):
             return Verdict(Outcome.REFUSED, "fora das pastas permitidas pela regra")
 
-        if rule.file_prefixes and not path.name.lower().startswith(
-            tuple(p.lower() for p in rule.file_prefixes)
+        if not rule.recursive and not any(
+            normalize(path.parent) == normalize(root) for root in rule.roots
         ):
+            return Verdict(Outcome.REFUSED, "fora das pastas permitidas pela regra")
+
+        if not rule.name_allowed(path):
             return Verdict(Outcome.REFUSED, "nome de arquivo não previsto pela regra")
 
         try:
@@ -158,11 +179,43 @@ class Guardian:
 
         return _OK
 
-    def execute(self, plan: Plan, approval: Approval | None) -> ExecutionReport:
-        """Executa um Plano aprovado. Sem aprovação válida, nada acontece."""
+    def _check_approval(self, plan: Plan, approval: Approval | None) -> None:
         if approval is None or not approval.matches(plan):
             self._audit.record("plan_rejected", plan_id=plan.plan_id, module=plan.module)
             raise ApprovalError("Plano sem aprovação válida do usuário")
+
+    def empty_recycle_bin(
+        self, plan: Plan, approval: Approval | None, recycle_bin: RecycleBinOps
+    ) -> bool:
+        """Esvazia a Lixeira. Irreversível: exige um Plano próprio, aprovado e vazio."""
+        if plan.module != RECYCLE_BIN_MODULE or plan.items:
+            raise ValueError("Plano inválido para esvaziar a Lixeira")
+        self._check_approval(plan, approval)
+        size, count = recycle_bin.query()
+        self._audit.record("recycle_bin_started", plan_id=plan.plan_id, bytes=size, items=count)
+        try:
+            recycle_bin.empty()
+        except OSError as exc:
+            self._audit.record("recycle_bin_failed", plan_id=plan.plan_id, error=str(exc))
+            return False
+        self._audit.record(
+            "recycle_bin_emptied", plan_id=plan.plan_id, bytes=size, items=count, reversible=False
+        )
+        return True
+
+    def execute(
+        self,
+        plan: Plan,
+        approval: Approval | None,
+        progress: Callable[[int, int], None] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> ExecutionReport:
+        """Executa um Plano aprovado. Sem aprovação válida, nada acontece.
+
+        ``progress(feitos, total)`` é chamado após cada item. Se ``should_cancel``
+        devolver True, os itens restantes são pulados.
+        """
+        self._check_approval(plan, approval)
 
         report = ExecutionReport(plan_id=plan.plan_id, mode=plan.mode)
         self._audit.record(
@@ -173,8 +226,15 @@ class Guardian:
             items=len(plan.items),
             bytes=plan.total_bytes,
         )
-        for item in plan.items:
-            result = self._execute_item(item, plan.mode)
+        total = len(plan.items)
+        cancelled = False
+        for done, item in enumerate(plan.items, start=1):
+            if not cancelled and should_cancel is not None and should_cancel():
+                cancelled = True
+            if cancelled:
+                result = ItemResult(item, Outcome.SKIPPED, "cancelado pelo usuário")
+            else:
+                result = self._execute_item(item, plan.mode)
             report.results.append(result)
             self._audit.record(
                 "item",
@@ -185,8 +245,11 @@ class Guardian:
                 outcome=result.outcome.value,
                 reason=result.reason,
             )
+            if progress is not None:
+                progress(done, total)
         self._audit.record(
             "plan_finished",
+            cancelled=cancelled,
             plan_id=plan.plan_id,
             removed=report.count(Outcome.REMOVED),
             skipped=report.count(Outcome.SKIPPED),
