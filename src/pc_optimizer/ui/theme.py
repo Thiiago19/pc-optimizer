@@ -113,13 +113,15 @@ def stylesheet(p: Palette) -> str:
                    padding: 6px 14px; }}
     QPushButton:hover {{ background: {p.surface_alt}; }}
     QPushButton#Primary {{ background: {p.accent}; color: {p.accent_text}; border: none; }}
+    QPushButton:disabled, QPushButton#Primary:disabled {{ background: {p.surface_alt};
+                   color: {p.text_muted}; border: 1px solid {p.border}; }}
     QComboBox {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 6px;
                  padding: 4px 8px; min-width: 160px; }}
     QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
-    QTreeWidget, QTableWidget {{ background: {p.surface}; border: 1px solid {p.border};
+    QTreeWidget, QTableView {{ background: {p.surface}; border: 1px solid {p.border};
                    border-radius: 8px; alternate-background-color: {p.surface_alt}; }}
-    QTreeWidget::item, QTableWidget::item {{ padding: 6px 4px; }}
-    QTreeWidget::item:selected, QTableWidget::item:selected {{ background: {p.surface_alt};
+    QTreeWidget::item, QTableView::item {{ padding: 6px 4px; }}
+    QTreeWidget::item:selected, QTableView::item:selected {{ background: {p.border};
                    color: {p.text}; }}
     QHeaderView::section {{ background: {p.surface}; color: {p.text_muted}; border: none;
                    border-bottom: 1px solid {p.border}; padding: 6px 4px; }}

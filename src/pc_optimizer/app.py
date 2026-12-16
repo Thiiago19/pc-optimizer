@@ -22,13 +22,21 @@ from pc_optimizer.modules.cleaner.categories import (
 )
 from pc_optimizer.modules.cleaner.engine import CleanupEngine
 from pc_optimizer.modules.privacy.browsers import detect_profiles, running_process_names
+from pc_optimizer.modules.processes.manager import ProcessManager
+from pc_optimizer.modules.startup.manager import StartupFolders, StartupManager
 from pc_optimizer.services.monitor import MonitorService, SystemSnapshot
 from pc_optimizer.ui.main_window import MainWindow
 from pc_optimizer.ui.pages.cleanup import CleanupDeps, CleanupPage
+from pc_optimizer.ui.pages.processes import ProcessesPage
+from pc_optimizer.ui.pages.startup import StartupPage
 from pc_optimizer.ui.theme import apply_theme
 from pc_optimizer.winsys import known_folders
+from pc_optimizer.winsys.file_info import file_details, resolve_shortcut
 from pc_optimizer.winsys.fileops import WindowsFileOps
+from pc_optimizer.winsys.process_info import is_process_critical, reveal_in_explorer
 from pc_optimizer.winsys.recycle_bin import WindowsRecycleBin
+from pc_optimizer.winsys.registry import WindowsRegistry
+from pc_optimizer.winsys.scheduled_tasks import startup_tasks
 
 
 @dataclass
@@ -80,9 +88,24 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
             "privacidade",
             notes=(
                 "Cookies, senhas salvas e sessões abertas nunca são removidos por esta versão.",
-                "Aplicativos com acesso à inicialização: consulta disponível na Entrega 3, "
-                "no módulo Inicialização.",
+                "Programas que abrem sozinhos ao entrar no Windows ficam no módulo Inicialização.",
             ),
+        ),
+        "startup": StartupPage(
+            StartupManager(
+                WindowsRegistry(),
+                StartupFolders.detect(),
+                audit,
+                data_dir / "backups" / "startup.json",
+                tasks=startup_tasks,
+                details=file_details,
+                shortcut=resolve_shortcut,
+            ),
+            reveal=reveal_in_explorer,
+        ),
+        "processes": ProcessesPage(
+            ProcessManager(audit, critical_check=is_process_critical),
+            reveal=reveal_in_explorer,
         ),
     }
 
@@ -112,6 +135,11 @@ def build(argv: list[str] | None = None, start_monitor: bool = True) -> Applicat
         window.on_snapshot(snap)
 
     monitor.snapshot.connect(on_snapshot)
+    startup_page = window.pages.get("startup")
+    if isinstance(startup_page, StartupPage):
+        # A contagem do Início vem do módulo Inicialização (leitura em segundo plano).
+        startup_page.count_changed.connect(window.dashboard.set_startup_count)
+        startup_page.refresh()
     window.settings_page.theme_changed.connect(app.set_theme)
     window.settings_page.interval_changed.connect(monitor.set_interval)
     qt.styleHints().colorSchemeChanged.connect(

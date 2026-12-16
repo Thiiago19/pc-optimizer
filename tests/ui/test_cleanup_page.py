@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -10,8 +11,10 @@ from tests.cleanup_env import CleanupEnv, make_cleanup_env
 
 
 @pytest.fixture
-def cenv(tmp_path: Path) -> CleanupEnv:
-    return make_cleanup_env(tmp_path)
+def cenv(tmp_path: Path) -> Iterator[CleanupEnv]:
+    env = make_cleanup_env(tmp_path)
+    yield env
+    env.audit.close()
 
 
 @pytest.fixture

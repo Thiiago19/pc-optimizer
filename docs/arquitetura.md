@@ -39,7 +39,8 @@ para dentro de um local protegido nem conter um.
 
 ## Auditoria (`core/audit.py`)
 
-Eventos `plan_started`, `item`, `plan_finished` e `plan_rejected`, gravados em
+Eventos `plan_started`, `item`, `plan_finished`, `plan_rejected`, `startup_changed`,
+`startup_change_failed`, `process_terminated` e `process_terminate_failed`, gravados em
 `audit.sqlite3` e `audit.jsonl` dentro de `%LOCALAPPDATA%\PCOptimizer\audit`.
 
 ## Processos protegidos (`core/protection.py`)
@@ -64,6 +65,7 @@ valor medido e o critério:
 | Uso de memória | — | > 90% por 5 min seguidos | — |
 | Outras unidades | — | < 5% livre | — |
 | Tempo ligado | — | — | ≥ 14 dias sem reiniciar |
+| Programas na inicialização | — | — | > 15 ativos |
 
 Saúde dos discos, integridade do Windows, atualizações e serviços entram com o
 Diagnóstico (Entrega 4).
@@ -98,7 +100,35 @@ entrega tudo ao Guardião e o relatório HTML vai para `%LOCALAPPDATA%\PCOptimiz
 Lixeira e Histórico vêm desmarcados por padrão. O histórico do Firefox não é removido
 porque fica no mesmo arquivo dos favoritos.
 
+## Inicialização (`modules/startup/`, `winsys/registry.py`)
+
+`StartupManager.scan` lê, sem alterar nada: `Run` do usuário (HKCU), do computador
+(HKLM, visões 64 e 32 bits), as duas pastas Inicializar, `RunOnce` e tarefas agendadas
+com gatilho de logon ou de inicialização. O estado ativo/desativado vem de
+`Explorer\StartupApproved\{Run,Run32,StartupFolder}`, o mesmo usado pelo Gerenciador de
+Tarefas (primeiro byte par = ativo).
+
+`set_enabled` grava só nesse valor (`03 00 00 00` + FILETIME para desativar,
+`02` + zeros para reativar). A entrada em `Run` e o atalho na pasta nunca são apagados.
+Antes de cada escrita o valor anterior vai para `backups\startup.json`; o resultado vai
+para a auditoria (`startup_changed` ou `startup_change_failed`). Entradas do Windows
+Security, `RunOnce` e tarefas agendadas são somente leitura. Entradas do computador
+(HKLM e pasta comum) exigem administrador; sem ele o Windows nega e nada muda.
+
+## Processos (`modules/processes/`, `winsys/process_info.py`)
+
+`ProcessManager.snapshot` usa `psutil` com CPU normalizada pelo número de núcleos.
+Consumo alto: CPU ≥ 25% do processador inteiro ou memória ≥ 10% da RAM.
+`IsProcessCritical` marca como crítico qualquer processo que o Windows protege, além da
+lista por nome. `terminate` pede encerramento normal (não força), e antes confere se o
+PID ainda é o mesmo processo (hora de criação) e se ele continua encerrável. Acesso
+negado vira uma mensagem pedindo o app como administrador.
+
 ## Limitações conhecidas
+
+- Tarefas agendadas e `RunOnce` são só consultadas nesta versão.
+- Encerrar processo não força o fechamento: um programa que não responde em 5 s
+  continua aberto e o app avisa.
 
 - Pastas que exigem administrador são listadas como não analisadas; o auxiliar elevado
   chega na Entrega 4.

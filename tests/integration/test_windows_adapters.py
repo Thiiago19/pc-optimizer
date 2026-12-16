@@ -35,3 +35,83 @@ def test_recycle_moves_file_out(tmp_path: Path) -> None:
     target.write_text("teste", encoding="utf-8")
     WindowsFileOps().recycle(target)
     assert not target.exists()
+
+
+# --- Entrega 3: Registro, inicialização e processos -----------------------------------
+
+
+TEST_KEY = r"Software\PCOptimizerTests"
+
+
+def test_registry_roundtrip_in_private_test_key() -> None:
+    import winreg
+
+    from pc_optimizer.winsys.registry import Hive, WindowsRegistry
+
+    reg = WindowsRegistry()
+    try:
+        reg.set_binary(Hive.HKCU, TEST_KEY, "valor", b"\x03\x00\x00\x00")
+        value = reg.get(Hive.HKCU, TEST_KEY, "valor")
+        assert value is not None
+        assert value.data == b"\x03\x00\x00\x00"
+        assert [v.name for v in reg.values(Hive.HKCU, TEST_KEY)] == ["valor"]
+        reg.delete_value(Hive.HKCU, TEST_KEY, "valor")
+        assert reg.get(Hive.HKCU, TEST_KEY, "valor") is None
+    finally:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, TEST_KEY)
+
+
+def test_real_startup_scan_is_read_only_and_does_not_fail(tmp_path: Path) -> None:
+    from pc_optimizer.core.audit import AuditLog
+    from pc_optimizer.modules.startup.manager import StartupFolders, StartupManager
+    from pc_optimizer.winsys.file_info import file_details, resolve_shortcut
+    from pc_optimizer.winsys.registry import WindowsRegistry
+    from pc_optimizer.winsys.scheduled_tasks import startup_tasks
+
+    audit = AuditLog(tmp_path / "audit")
+    try:
+        manager = StartupManager(
+            WindowsRegistry(),
+            StartupFolders.detect(),
+            audit,
+            tmp_path / "backup.json",
+            tasks=startup_tasks,
+            details=file_details,
+            shortcut=resolve_shortcut,
+        )
+        entries = manager.scan()
+        assert isinstance(entries, list)
+        assert audit.events() == []
+        assert not (tmp_path / "backup.json").exists()
+    finally:
+        audit.close()
+
+
+def test_file_details_reads_version_resource() -> None:
+    import os
+
+    from pc_optimizer.winsys.file_info import file_details
+
+    notepad = Path(os.environ["WINDIR"]) / "System32" / "notepad.exe"
+    details = file_details(notepad)
+    assert details.company is not None
+    assert "Microsoft" in details.company
+
+
+def test_real_process_snapshot_marks_self_and_system(tmp_path: Path) -> None:
+    import os
+
+    from pc_optimizer.core.audit import AuditLog
+    from pc_optimizer.core.protection import ProcessProtection
+    from pc_optimizer.modules.processes.manager import ProcessManager
+    from pc_optimizer.winsys.process_info import is_process_critical
+
+    audit = AuditLog(tmp_path / "audit")
+    try:
+        rows = ProcessManager(audit, critical_check=is_process_critical).snapshot()
+        by_pid = {r.pid: r for r in rows}
+        assert by_pid[os.getpid()].protection is ProcessProtection.SELF
+        assert by_pid[4].protection is ProcessProtection.CRITICAL
+        assert not is_process_critical(os.getpid())
+    finally:
+        audit.close()

@@ -21,6 +21,9 @@ MEMORY_HIGH_PERCENT = 90.0
 MEMORY_HIGH_SECONDS = 300  # 5 minutos seguidos
 OTHER_DISK_ATTENTION = 5.0  # % livre em outras unidades
 UPTIME_RECOMMENDATION_DAYS = 14
+# Cada programa na inicialização disputa CPU e disco logo após o logon. Acima deste
+# número a revisão costuma valer a pena; é só recomendação, nada é desativado sozinho.
+STARTUP_RECOMMENDATION_COUNT = 15
 
 
 class Status(IntEnum):
@@ -68,14 +71,27 @@ class HealthEvaluator:
 
     def __init__(self) -> None:
         self._memory: deque[tuple[float, float]] = deque()
+        self.startup_count: int | None = None  # preenchido pelo módulo Inicialização
 
     def evaluate(self, snap: SystemSnapshot) -> HealthReport:
         self._memory.append((snap.timestamp, snap.memory_percent))
         while self._memory and snap.timestamp - self._memory[0][0] > MEMORY_HIGH_SECONDS + 5:
             self._memory.popleft()
         checks = [self._system_disk(snap), self._memory_check(snap), self._uptime(snap)]
+        if self.startup_count is not None:
+            checks.append(self._startup(self.startup_count))
         checks.extend(self._other_disks(snap))
         return HealthReport(tuple(checks))
+
+    @staticmethod
+    def _startup(count: int) -> Check:
+        criterion = (
+            f"Recomendação de revisar acima de {STARTUP_RECOMMENDATION_COUNT} programas "
+            "ativos (mesma contagem do Gerenciador de Tarefas)"
+        )
+        status = Status.RECOMMENDATION if count > STARTUP_RECOMMENDATION_COUNT else Status.OK
+        return Check("startup", "Programas na inicialização", status,
+                     f"{count} ativos", criterion)  # fmt: skip
 
     @staticmethod
     def _system_disk(snap: SystemSnapshot) -> Check:
