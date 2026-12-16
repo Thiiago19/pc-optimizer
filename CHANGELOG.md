@@ -5,6 +5,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## [Não lançado]
 
 ### Adicionado
+- Entrega 6 (Distribuição): executável compilado com Nuitka (pasta autônoma, sem
+  Python), instalador Inno Setup por usuário (sem administrador; a desinstalação mantém
+  os dados do usuário) e versão portátil em zip, que guarda os dados ao lado do
+  executável quando existe `portable.flag`.
+- `--self-test <arquivo.json>`: autoteste do executável, que monta a janela inteira sem
+  exibi-la e não altera nada.
+- Workflow "Build do executável" no GitHub Actions: compila, roda o autoteste, testa o
+  auxiliar elevado compilado (leitura SMART), gera zip e instalador, instala, testa e
+  desinstala conferindo que os dados do usuário ficam.
 - Entrega 5 (Ferramentas e Configurações): ponto de restauração (pelo auxiliar
   elevado), troca de plano de energia com "voltar ao anterior", limpar cache de DNS e
   atalhos para 10 ferramentas do próprio Windows.

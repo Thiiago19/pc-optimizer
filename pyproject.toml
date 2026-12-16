@@ -56,6 +56,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S108"]
+# Script de build: roda só comandos montados no próprio script (Nuitka, ISCC, o .exe).
+"packaging/**" = ["S603"]
 
 [tool.mypy]
 python_version = "3.13"

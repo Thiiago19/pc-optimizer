@@ -1,0 +1,133 @@
+name: Build do executável
+
+# Gera a pasta autônoma (Nuitka), o zip portátil e o instalador (Inno Setup).
+# Roda em PRs que mexem no empacotamento, manualmente, e em tags v*.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release.yml"
+      - "src/pc_optimizer/main.py"
+      - "src/pc_optimizer/core/settings.py"
+      - "src/pc_optimizer/core/elevation.py"
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Executável, portátil e instalador
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Instalar dependências e Nuitka
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install . "nuitka==4.4.3" zstandard ordered-set
+
+      - name: Cache do Nuitka (compilador C e módulos)
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\Nuitka
+          key: nuitka-${{ runner.os }}-4.4.3-${{ hashFiles('pyproject.toml') }}
+          restore-keys: nuitka-${{ runner.os }}-4.4.3-
+
+      - name: Compilar com Nuitka
+        run: python packaging/build.py exe
+
+      - name: Autoteste do executável (sem Python no caminho)
+        shell: pwsh
+        run: |
+          # Roda de uma pasta copiada, longe do código-fonte e do Python do runner.
+          $dest = Join-Path $env:RUNNER_TEMP "pcopt-test"
+          Copy-Item build\nuitka\launcher.dist $dest -Recurse
+          $out = Join-Path $env:RUNNER_TEMP "self-test.json"
+          $env:PYTHONPATH = ""
+          $p = Start-Process -FilePath (Join-Path $dest "PCOptimizer.exe") `
+            -ArgumentList @("--self-test", $out) -Wait -PassThru
+          Get-Content $out -Raw
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          if ($p.ExitCode -ne 0 -or -not $r.ok -or -not $r.frozen) { throw "autoteste falhou" }
+
+      - name: Auxiliar elevado compilado (leitura SMART, só leitura)
+        shell: pwsh
+        run: |
+          # O runner já é administrador: o auxiliar roda sem UAC. A operação lê os
+          # dados de confiabilidade dos discos e não altera nada.
+          $helper = Join-Path $env:LOCALAPPDATA "PCOptimizer\helper"
+          New-Item -ItemType Directory -Force $helper | Out-Null
+          $out = Join-Path $helper ("result-" + [guid]::NewGuid().ToString("N") + ".json")
+          $p = Start-Process -FilePath build\nuitka\launcher.dist\PCOptimizer.exe `
+            -ArgumentList @("--helper", "disk_reliability", $out) -Wait -PassThru
+          Get-Content $out -Raw
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          if ($p.ExitCode -ne 0 -or $r.refused -or $r.returncode -ne 0) { throw "auxiliar falhou" }
+
+      - name: Versão portátil (zip)
+        run: python packaging/build.py portable
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $found = @("$env:ProgramFiles\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ }
+          if (-not $found) { choco install innosetup -y --no-progress }
+
+      - name: Instalador
+        run: python packaging/build.py installer
+
+      - name: Teste do instalador (instala, abre o autoteste, desinstala)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\PCOptimizer-*-instalador.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP "pcopt-install"
+          $p = Start-Process $setup.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$dir`"") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "instalação falhou ($($p.ExitCode))" }
+          $out = Join-Path $env:RUNNER_TEMP "self-test-installed.json"
+          $t = Start-Process (Join-Path $dir "PCOptimizer.exe") -ArgumentList @("--self-test", $out) -Wait -PassThru
+          Get-Content $out -Raw
+          if ($t.ExitCode -ne 0) { throw "autoteste da versão instalada falhou" }
+          # Um arquivo nos dados do usuário precisa sobreviver à desinstalação.
+          $data = Join-Path $env:LOCALAPPDATA "PCOptimizer"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $marker = Join-Path $data "marca-do-teste.txt"
+          Set-Content $marker "dados do usuário"
+          $u = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
+          Start-Sleep -Seconds 5
+          if (Test-Path (Join-Path $dir "PCOptimizer.exe")) { throw "desinstalação deixou o programa" }
+          if ($u.ExitCode -ne 0) { throw "desinstalação falhou ($($u.ExitCode))" }
+          if (-not (Test-Path $marker)) { throw "desinstalação apagou os dados do usuário" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCOptimizer-windows
+          path: |
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-nuitka
+          path: |
+            build/nuitka/nuitka-report.xml
+            build/nuitka/self-test.json
+          if-no-files-found: ignore
+          retention-days: 7
