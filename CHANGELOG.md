@@ -4,6 +4,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+### Corrigido
+- Ícones do menu lateral apareciam como quadrados: a fonte geral do tema substituía a
+  fonte de ícones do Windows. A saída de SFC/DISM também volta a usar fonte
+  monoespaçada.
+
 ### Adicionado
 - Entrega 6 (Distribuição): executável compilado com Nuitka (pasta autônoma, sem
   Python), instalador Inno Setup por usuário (sem administrador; a desinstalação mantém
