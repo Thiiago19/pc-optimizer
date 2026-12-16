@@ -82,6 +82,8 @@ def build_exe() -> Path:
         *[f"--include-module={m}" for m in PYWIN32_MODULES],
         "--nofollow-import-to=pytest,_pytest,hypothesis,tests",
         "--windows-console-mode=disable",
+        f"--windows-icon-from-ico={PACKAGING / 'app.ico'}",
+        f"--include-data-files={PACKAGING / 'app.png'}=resources/app.png",
         f"--output-filename={EXE_NAME}",
         f"--output-dir={BUILD}",
         "--company-name=PC Optimizer",

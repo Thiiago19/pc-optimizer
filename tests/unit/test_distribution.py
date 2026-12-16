@@ -111,3 +111,27 @@ def test_current_executable_falls_back_to_sys_executable_off_windows(
 ) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     assert settings.current_executable() == sys.executable
+
+
+def test_app_icon_files_exist_and_cover_the_sizes_windows_uses() -> None:
+    from pc_optimizer.ui.app_icon import app_icon_path
+
+    root = Path(__file__).resolve().parents[2] / "packaging"
+    assert app_icon_path().is_file()
+    assert (root / "app.png").is_file()
+    # Cabeçalho do ICO: 6 bytes, depois 16 por imagem; largura 0 quer dizer 256.
+    data = (root / "app.ico").read_bytes()
+    assert data[:4] == b"\x00\x00\x01\x00"
+    count = int.from_bytes(data[4:6], "little")
+    sizes = {(data[6 + 16 * i] or 256) for i in range(count)}
+    assert {16, 32, 48, 256} <= sizes
+
+
+def test_frozen_app_icon_sits_next_to_the_executable(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pc_optimizer.ui import app_icon
+
+    monkeypatch.setattr(settings, "_FROZEN_BY_LAUNCHER", True)
+    monkeypatch.setattr(settings, "current_executable", lambda: r"C:\App\PCOptimizer.exe")
+    monkeypatch.setattr(app_icon, "current_executable", lambda: r"C:\App\PCOptimizer.exe")
+    assert app_icon.app_icon_path().name == "app.png"
+    assert app_icon.app_icon_path().parent.name == "resources"

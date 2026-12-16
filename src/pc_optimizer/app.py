@@ -33,6 +33,7 @@ from pc_optimizer.modules.tools.power import PowerPlans
 from pc_optimizer.modules.tools.shortcuts import open_tool
 from pc_optimizer.modules.tools.system import flush_dns, powercfg
 from pc_optimizer.services.monitor import MonitorService, SystemSnapshot
+from pc_optimizer.ui.app_icon import app_icon
 from pc_optimizer.ui.main_window import MainWindow
 from pc_optimizer.ui.pages.cleanup import CleanupDeps, CleanupPage
 from pc_optimizer.ui.pages.diagnostics import DiagnosticsPage
@@ -155,6 +156,7 @@ def build(
         qt = QApplication(argv if argv is not None else sys.argv)
     qt.setApplicationName(APP_NAME)
     qt.setApplicationVersion(__version__)
+    qt.setWindowIcon(app_icon())
 
     if data_dir is None:
         data_dir = app_data_dir()

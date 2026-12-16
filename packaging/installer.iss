@@ -24,6 +24,7 @@
 #define AppExe "PCOptimizer.exe"
 
 [Setup]
+SetupIconFile=app.ico
 ; AppId fixo: identifica o programa em atualizações e na desinstalação.
 AppId={{6B1F3C1E-4E0A-4C55-9A4B-5D0C2E7A9F31}
 AppName={#AppName}
