@@ -22,6 +22,7 @@ dev = [
     "hypothesis>=6.120",
     "ruff>=0.8",
     "mypy>=1.13",
+    "types-psutil>=7.0",
 ]
 
 [project.scripts]
@@ -33,6 +34,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+qt_api = "pyside6"
 markers = [
     "windows: teste que só roda no Windows",
     "safety: teste que garante que nada pessoal ou essencial é removido",

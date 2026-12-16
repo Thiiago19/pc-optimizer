@@ -47,9 +47,40 @@ Eventos `plan_started`, `item`, `plan_finished` e `plan_rejected`, gravados em
 `classify_process` classifica cada processo como crítico, segurança, o próprio app,
 aviso (explorer) ou normal. Só os dois últimos podem ser encerrados, com confirmação.
 
+## Monitoramento (`services/monitor.py`)
+
+`MonitorService` roda um `Sampler` em uma `QThread` própria e publica um `SystemSnapshot`
+no intervalo configurado (1 s por padrão). Todas as telas usam o mesmo snapshot. Unidades
+de CD e de rede são ignoradas para a coleta nunca travar.
+
+## Indicador de saúde (`modules/dashboard/health.py`)
+
+O estado geral é o pior estado entre verificações objetivas. Cada verificação mostra o
+valor medido e o critério:
+
+| Verificação | Crítico | Atenção | Recomendação |
+| --- | --- | --- | --- |
+| Espaço na unidade do sistema | < 5% livre | < 10% livre ou < 15 GB | — |
+| Uso de memória | — | > 90% por 5 min seguidos | — |
+| Outras unidades | — | < 5% livre | — |
+| Tempo ligado | — | — | ≥ 14 dias sem reiniciar |
+
+Saúde dos discos, integridade do Windows, atualizações e serviços entram com o
+Diagnóstico (Entrega 4).
+
+## Interface (`ui/`)
+
+- `main_window.py`: menu lateral com as 9 seções e `QStackedWidget` de páginas.
+- `theme.py`: paletas clara e escura, QSS próprio, ícones das fontes Segoe Fluent Icons
+  (Windows 11) ou Segoe MDL2 Assets (Windows 10). O modo "sistema" acompanha o Windows.
+- Módulos ainda não implementados usam `PlaceholderPage`, que diz em qual entrega chegam
+  e não tem botões.
+
 ## Limitações conhecidas
 
 - Envio para a Lixeira usa `SHFileOperationW`. Quando o arquivo não cabe na Lixeira,
   o Windows mostra um aviso antes de apagar definitivamente.
+- A atividade de disco (% de tempo ocupado) depende dos contadores de desempenho do
+  Windows; se estiverem desativados, o card mostra só as taxas de leitura e gravação.
 - Detecção de pastas redirecionadas depende de `SHGetKnownFolderPath`; em caso de falha
   usa as variáveis de ambiente.
