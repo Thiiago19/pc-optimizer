@@ -207,10 +207,8 @@ class DashboardPage(QWidget):
         self.disk_activity = MetricCard("Atividade de disco", with_bar=True)
         self.uptime = MetricCard("Tempo ligado")
         self.processes = MetricCard("Processos em execução")
-        self.startup = PendingCard(
-            "Programas na inicialização",
-            "Contagem disponível na Entrega 3, junto com o módulo Inicialização.",
-        )
+        self.startup = MetricCard("Programas na inicialização")
+        self.startup.set("…", "Lendo as entradas de inicialização")
         self.temperature = PendingCard(
             "Temperatura",
             "Recurso opcional, previsto para a Entrega 5. Desligado por padrão.",
@@ -282,6 +280,14 @@ class DashboardPage(QWidget):
         report = self.evaluator.evaluate(snap)
         self.last_report = report
         self.health.show_report(report)
+
+    def set_startup_count(self, count: int | None) -> None:
+        """Contagem de programas ativos na inicialização (None = não foi possível ler)."""
+        self.evaluator.startup_count = count
+        if count is None:
+            self.startup.set("—", "Não foi possível ler a inicialização")
+        else:
+            self.startup.set(str(count), "ativos ao entrar no Windows")
 
     @property
     def overall_status(self) -> Status | None:

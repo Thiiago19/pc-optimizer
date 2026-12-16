@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -14,8 +15,10 @@ from tests.cleanup_env import CleanupEnv, make_cleanup_env
 
 
 @pytest.fixture
-def cenv(tmp_path: Path) -> CleanupEnv:
-    return make_cleanup_env(tmp_path)
+def cenv(tmp_path: Path) -> Iterator[CleanupEnv]:
+    env = make_cleanup_env(tmp_path)
+    yield env
+    env.audit.close()
 
 
 def test_cleaner_has_the_eight_categories(cenv: CleanupEnv) -> None:

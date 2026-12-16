@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -18,8 +19,10 @@ pytestmark = pytest.mark.safety
 
 
 @pytest.fixture
-def cenv(tmp_path: Path) -> CleanupEnv:
-    return make_cleanup_env(tmp_path)
+def cenv(tmp_path: Path) -> Iterator[CleanupEnv]:
+    env = make_cleanup_env(tmp_path)
+    yield env
+    env.audit.close()
 
 
 def _all_items(cenv: CleanupEnv, categories):  # type: ignore[no-untyped-def]

@@ -5,6 +5,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## [Não lançado]
 
 ### Adicionado
+- Entrega 3 (Inicialização e Processos): lista de programas de inicialização (Run do
+  usuário e do computador, 32 bits, pastas Inicializar, RunOnce e tarefas agendadas),
+  com fabricante, descrição, versão e local da configuração.
+- Desativar e reativar pelo mesmo mecanismo do Gerenciador de Tarefas
+  (`StartupApproved`), sem apagar a entrada original, com backup do valor anterior e
+  auditoria. Windows Security, RunOnce e tarefas agendadas ficam somente leitura.
+- Processos: tabela com ordenação, filtro, destaque de consumo alto, detalhes, abrir o
+  local do arquivo e encerrar com confirmação. Processos essenciais do Windows
+  (incluindo os marcados como críticos pelo próprio Windows), de segurança e o próprio app
+  não podem ser encerrados; o processo é verificado de novo antes de encerrar.
+- Início: contagem real de programas na inicialização e recomendação acima de 15 ativos.
 - Entrega 2 (Limpeza e Privacidade): análise das 8 categorias de limpeza com estimativa
   de espaço, seleção por categoria, lista de arquivos antes da remoção, confirmação com
   o que pode ou não ser desfeito, envio para a Lixeira por padrão e relatório HTML.
