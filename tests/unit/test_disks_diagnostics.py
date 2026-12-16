@@ -149,3 +149,14 @@ def test_event_log_helpers() -> None:
     when = parse_system_time("<TimeCreated SystemTime='2026-12-10T08:30:00.1234567Z'/>")
     assert when == datetime(2026, 12, 10, 8, 30, 0, 123456, tzinfo=UTC)
     assert parse_system_time("<x/>") is None
+
+
+def test_drive_letter_as_char16_number() -> None:
+    from pc_optimizer.modules.disks.info import parse_volumes
+
+    rows = [{"DriveLetter": 67, "FileSystem": "NTFS", "Size": 10, "SizeRemaining": 5,
+             "HealthStatus": 0, "DriveType": 3},
+            {"DriveLetter": 0, "FileSystem": "NTFS", "Size": 1, "SizeRemaining": 1,
+             "HealthStatus": 0, "DriveType": 3}]  # fmt: skip
+    volumes = parse_volumes(rows, [{"DiskNumber": 0, "DriveLetter": 67}])
+    assert [(v.letter, v.disk_numbers) for v in volumes] == [("C:", (0,))]

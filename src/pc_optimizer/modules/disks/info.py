@@ -91,6 +91,14 @@ def _int(value: Any, default: int = 0) -> int:
         return default
 
 
+def _letter(value: Any) -> str:
+    """DriveLetter é char16 no WMI: chega como número (67) ou texto ("C")."""
+    if isinstance(value, int):
+        return chr(value).upper() if 65 <= value <= 90 or 97 <= value <= 122 else ""
+    text = str(value or "").strip("\x00 ").upper()
+    return text if len(text) == 1 and text.isalpha() else ""
+
+
 def parse_physical_disks(rows: list[dict[str, Any]]) -> list[PhysicalDisk]:
     disks = []
     for row in rows:
@@ -113,12 +121,12 @@ def parse_volumes(
     """Só volumes fixos com letra. Liga cada letra aos discos físicos que a compõem."""
     disks_by_letter: dict[str, set[int]] = {}
     for part in partition_rows:
-        letter = str(part.get("DriveLetter") or "").strip("\x00 ").upper()
+        letter = _letter(part.get("DriveLetter"))
         if letter:
             disks_by_letter.setdefault(letter, set()).add(_int(part.get("DiskNumber"), -1))
     volumes = []
     for row in volume_rows:
-        letter = str(row.get("DriveLetter") or "").strip("\x00 ").upper()
+        letter = _letter(row.get("DriveLetter"))
         if not letter or _int(row.get("DriveType")) != 3:  # 3 = disco fixo
             continue
         volumes.append(
