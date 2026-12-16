@@ -4,8 +4,8 @@ Ferramenta local de otimização e manutenção para Windows 10 e 11 (64 bits). 
 internet, sem conta e sem assinatura. Toda alteração no sistema é analisada, mostrada ao
 usuário, confirmada, registrada e, quando possível, reversível.
 
-> Status: **Entrega 3 (Inicialização e Processos)**. Início, Limpeza, Inicialização,
-> Processos, Privacidade e Configurações funcionam; os demais módulos aparecem como "em desenvolvimento".
+> Status: **Entrega 4 (Diagnóstico e Discos)**. Início, Limpeza, Inicialização,
+> Processos, Diagnóstico, Discos, Privacidade e Configurações funcionam; os demais módulos aparecem como "em desenvolvimento".
 > O plano completo está em [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Requisitos de desenvolvimento

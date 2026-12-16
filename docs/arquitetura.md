@@ -67,8 +67,8 @@ valor medido e o critério:
 | Tempo ligado | — | — | ≥ 14 dias sem reiniciar |
 | Programas na inicialização | — | — | > 15 ativos |
 
-Saúde dos discos, integridade do Windows, atualizações e serviços entram com o
-Diagnóstico (Entrega 4).
+Saúde dos discos, integridade do Windows, atualizações e serviços ficam no módulo
+Diagnóstico, que roda sob demanda.
 
 ## Interface (`ui/`)
 
@@ -124,14 +124,63 @@ lista por nome. `terminate` pede encerramento normal (não força), e antes conf
 PID ainda é o mesmo processo (hora de criação) e se ele continua encerrável. Acesso
 negado vira uma mensagem pedindo o app como administrador.
 
+## Auxiliar elevado (`core/elevation.py`)
+
+A janela nunca roda como administrador. Cada operação que exige privilégio abre o
+próprio app em modo `--helper <operação> [unidade] <resultado>` com o verbo `runas`
+(UAC). O auxiliar só aceita a lista fechada abaixo, valida a unidade (`^[A-Z]:$`), só
+grava o resultado em `PCOptimizer\helper\result-<hex>.json` sem sobrescrever nada e
+termina. Antes de desfragmentar, consulta de novo o tipo da unidade e recusa se não for HD.
+
+| Operação | Comando | Altera o sistema |
+| --- | --- | --- |
+| Verificar arquivos do sistema | `sfc /VERIFYONLY` | não |
+| Reparar arquivos do sistema | `sfc /SCANNOW` | sim |
+| Consultar estado da imagem | `DISM /Online /Cleanup-Image /CheckHealth` | não |
+| Verificar imagem | `DISM ... /ScanHealth` | não |
+| Reparar imagem | `DISM ... /RestoreHealth` | sim |
+| Analisar unidade | `defrag X: /A /V` | não |
+| Otimizar SSD | `defrag X: /L` (TRIM) | sim |
+| Desfragmentar HD | `defrag X: /D /V` | sim |
+| Verificar erros | `chkdsk X:` (sem parâmetros: somente leitura) | não |
+
+Eventos de auditoria: `elevated_started`, `elevated_finished`, `elevated_not_started`
+(UAC recusado) e `elevated_failed`.
+
+## Diagnóstico (`modules/diagnostics/`)
+
+| Verificação | Fonte | Critério |
+| --- | --- | --- |
+| Reinicialização pendente | Registro (`RebootRequired`, `RebootPending`, `PendingFileRenameOperations`) | recomendação se houver |
+| Última atualização | histórico do Windows Update (COM) | recomendação ≥ 40 dias, atenção ≥ 90 |
+| Serviços essenciais | estado dos serviços (psutil) | atenção se parado ou desativado |
+| Antivírus | Central de Segurança (`root\SecurityCenter2`) | atenção se nenhum ativo |
+| Saúde dos discos | `MSFT_PhysicalDisk.HealthStatus` | alerta = atenção, falha = crítico |
+| TRIM | `DisableDeleteNotification` | recomendação se desativado com SSD |
+| Eventos (7 dias) | log Sistema | telas azuis e erros de disco: atenção a partir de 1 |
+
+Nenhuma verificação altera o sistema. Uma verificação que falha aparece como
+"Não verificado", nunca como "Tudo certo".
+
+## Discos (`modules/disks/`)
+
+Tipo e saúde vêm de `MSFT_PhysicalDisk`; unidades de `MSFT_Volume` ligadas aos discos por
+`MSFT_Partition`. Unidade composta por discos de tipos diferentes conta como tipo
+desconhecido e não recebe otimização.
+
 ## Limitações conhecidas
+
+- Contadores SMART detalhados (horas ligado, desgaste, temperatura) exigem administrador
+  e ficam para a Entrega 5; a saúde mostrada é a informada pelo Windows.
+- A Central de Segurança não existe no Windows Server; lá o antivírus aparece como
+  "Não verificado".
+- Operações elevadas não podem ser canceladas pelo app depois de iniciadas.
 
 - Tarefas agendadas e `RunOnce` são só consultadas nesta versão.
 - Encerrar processo não força o fechamento: um programa que não responde em 5 s
   continua aberto e o app avisa.
 
-- Pastas que exigem administrador são listadas como não analisadas; o auxiliar elevado
-  chega na Entrega 4.
+- Pastas que exigem administrador são listadas como não analisadas pela Limpeza.
 - Pastas vazias deixadas pela limpeza não são removidas.
 
 - Envio para a Lixeira usa `SHFileOperationW`. Quando o arquivo não cabe na Lixeira,

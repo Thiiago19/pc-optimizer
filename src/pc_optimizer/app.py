@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from pc_optimizer import APP_NAME, __version__
 from pc_optimizer.core.audit import AuditLog
+from pc_optimizer.core.elevation import ElevatedRunner
 from pc_optimizer.core.protection import ProtectionPolicy
 from pc_optimizer.core.settings import Settings, app_data_dir
 from pc_optimizer.modules.cleaner.categories import (
@@ -21,22 +22,29 @@ from pc_optimizer.modules.cleaner.categories import (
     safe,
 )
 from pc_optimizer.modules.cleaner.engine import CleanupEngine
+from pc_optimizer.modules.diagnostics.checks import DiagnosticsService, DiagnosticsSources
+from pc_optimizer.modules.disks.info import StorageReader
 from pc_optimizer.modules.privacy.browsers import detect_profiles, running_process_names
 from pc_optimizer.modules.processes.manager import ProcessManager
 from pc_optimizer.modules.startup.manager import StartupFolders, StartupManager
 from pc_optimizer.services.monitor import MonitorService, SystemSnapshot
 from pc_optimizer.ui.main_window import MainWindow
 from pc_optimizer.ui.pages.cleanup import CleanupDeps, CleanupPage
+from pc_optimizer.ui.pages.diagnostics import DiagnosticsPage
+from pc_optimizer.ui.pages.disks import DisksPage
 from pc_optimizer.ui.pages.processes import ProcessesPage
 from pc_optimizer.ui.pages.startup import StartupPage
 from pc_optimizer.ui.theme import apply_theme
-from pc_optimizer.winsys import known_folders
+from pc_optimizer.winsys import known_folders, wmi
+from pc_optimizer.winsys.event_log import count_events
 from pc_optimizer.winsys.file_info import file_details, resolve_shortcut
 from pc_optimizer.winsys.fileops import WindowsFileOps
 from pc_optimizer.winsys.process_info import is_process_critical, reveal_in_explorer
 from pc_optimizer.winsys.recycle_bin import WindowsRecycleBin
 from pc_optimizer.winsys.registry import WindowsRegistry
 from pc_optimizer.winsys.scheduled_tasks import startup_tasks
+from pc_optimizer.winsys.services import service_state
+from pc_optimizer.winsys.windows_update import last_successful_install
 
 
 @dataclass
@@ -63,6 +71,21 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
         policy, WindowsFileOps(), WindowsRecycleBin(), audit, running_process_names
     )
     deps = CleanupDeps(engine, data_dir / "reports")
+    registry = WindowsRegistry()
+    storage = StorageReader(wmi.query, registry)
+    runner = ElevatedRunner(data_dir / "helper", audit)
+    diagnostics = DiagnosticsService(
+        DiagnosticsSources(
+            registry=registry,
+            last_update=last_successful_install,
+            service=service_state,
+            antivirus=lambda: wmi.query(
+                wmi.SECURITY_CENTER_NS, "SELECT displayName, productState FROM AntiVirusProduct"
+            ),
+            events=count_events,
+            storage=storage.read,
+        )
+    )
 
     def cleaner() -> list[Category]:
         return safe(policy, cleaner_categories(folders, detect_profiles(folders.local_appdata)))
@@ -93,7 +116,7 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
         ),
         "startup": StartupPage(
             StartupManager(
-                WindowsRegistry(),
+                registry,
                 StartupFolders.detect(),
                 audit,
                 data_dir / "backups" / "startup.json",
@@ -107,6 +130,8 @@ def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
             ProcessManager(audit, critical_check=is_process_critical),
             reveal=reveal_in_explorer,
         ),
+        "diagnostics": DiagnosticsPage(diagnostics, runner),
+        "disk": DisksPage(storage.read, runner),
     }
 
 

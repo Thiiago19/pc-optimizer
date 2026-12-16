@@ -27,7 +27,31 @@ def check_environment() -> str | None:
     return None
 
 
-def main() -> int:
+def run_helper(args: list[str]) -> int:
+    """Modo auxiliar elevado: executa uma única operação da lista fechada e sai."""
+    from pc_optimizer.core.elevation import helper_main
+    from pc_optimizer.core.settings import APP_DIR_NAME
+    from pc_optimizer.modules.disks.info import StorageReader
+    from pc_optimizer.winsys.registry import WindowsRegistry
+    from pc_optimizer.winsys.wmi import query
+
+    configure_logging(app_data_dir() / "logs")
+    # O arquivo de resultado fica em <pasta do app>\helper. Quando o administrador é
+    # outra conta, a pasta do app é a do usuário que pediu; por isso o nome é conferido
+    # em vez de comparar com a pasta da conta elevada.
+    from pathlib import Path
+
+    result_dir = Path(args[-1]).parent if args else Path()
+    if result_dir.name != "helper" or result_dir.parent.name != APP_DIR_NAME:
+        return 2
+    reader = StorageReader(query, WindowsRegistry())
+    return helper_main(args, result_dir, reader.media_type_of)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["--helper"]:
+        return run_helper(args[1:])
     data_dir = app_data_dir()
     configure_logging(data_dir / "logs")
     log.info("%s %s em %s (admin=%s)", APP_NAME, __version__, platform.platform(), is_admin())
