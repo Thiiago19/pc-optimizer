@@ -42,7 +42,7 @@ def test_running_as_script_ignores_flag_next_to_python(
     (tmp_path / PORTABLE_FLAG).write_text("")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "local"))
-    assert not settings.is_frozen()
+    assert not settings.is_frozen()  # o launcher marca; nesta sessão não há marca
     assert settings.app_data_dir() == tmp_path / "local" / APP_DIR_NAME
 
 
@@ -84,3 +84,30 @@ def test_self_test_reports_failure_outside_windows(
     assert report["ok"] is False
     assert "Windows apenas" in report["error"]
     assert report["version"] == __version__
+
+
+def test_mark_frozen_is_seen_by_every_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    # O Nuitka só define __compiled__ no módulo principal: o launcher precisa avisar.
+    monkeypatch.setattr(settings, "_FROZEN_BY_LAUNCHER", False)
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    assert not settings.is_frozen()  # o launcher marca; nesta sessão não há marca
+    settings.mark_frozen()
+    assert settings.is_frozen()
+
+
+def test_frozen_helper_uses_the_real_executable_not_sys_executable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Com o Nuitka, sys.executable aponta para python.exe, que não existe no programa.
+    monkeypatch.setattr(settings, "_FROZEN_BY_LAUNCHER", True)
+    monkeypatch.setattr(sys, "executable", r"C:\App\python.exe")
+    monkeypatch.setattr(settings, "current_executable", lambda: r"C:\App\PCOptimizer.exe")
+    exe, _params = helper_launch_command(Operation.SFC_VERIFY, None, Path("/x/r.json"))
+    assert exe == r"C:\App\PCOptimizer.exe"
+
+
+def test_current_executable_falls_back_to_sys_executable_off_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert settings.current_executable() == sys.executable

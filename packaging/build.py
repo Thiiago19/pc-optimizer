@@ -113,7 +113,12 @@ def run_self_test() -> None:
         raise SystemExit("autoteste não gerou o relatório")
     report = json.loads(out.read_text(encoding="utf-8"))
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if proc.returncode != 0 or not report.get("ok") or not report.get("frozen"):
+    if (
+        proc.returncode != 0
+        or not report.get("ok")
+        or not report.get("frozen")
+        or not report.get("helper_exe_exists")
+    ):
         raise SystemExit("autoteste falhou")
 
 

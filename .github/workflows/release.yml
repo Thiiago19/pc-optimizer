@@ -65,7 +65,7 @@ jobs:
             -ArgumentList @("--self-test", $out) -Wait -PassThru
           Get-Content $out -Raw
           $r = Get-Content $out -Raw | ConvertFrom-Json
-          if ($p.ExitCode -ne 0 -or -not $r.ok -or -not $r.frozen) { throw "autoteste falhou" }
+          if ($p.ExitCode -ne 0 -or -not $r.ok -or -not $r.frozen -or -not $r.helper_exe_exists) { throw "autoteste falhou" }
 
       - name: Auxiliar elevado compilado (leitura SMART, só leitura)
         shell: pwsh
