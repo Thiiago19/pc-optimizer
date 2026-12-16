@@ -5,15 +5,30 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from pc_optimizer import APP_NAME, __version__
+from pc_optimizer.core.audit import AuditLog
+from pc_optimizer.core.protection import ProtectionPolicy
 from pc_optimizer.core.settings import Settings, app_data_dir
+from pc_optimizer.modules.cleaner.categories import (
+    Category,
+    cleaner_categories,
+    privacy_categories,
+    safe,
+)
+from pc_optimizer.modules.cleaner.engine import CleanupEngine
+from pc_optimizer.modules.privacy.browsers import detect_profiles, running_process_names
 from pc_optimizer.services.monitor import MonitorService, SystemSnapshot
 from pc_optimizer.ui.main_window import MainWindow
+from pc_optimizer.ui.pages.cleanup import CleanupDeps, CleanupPage
 from pc_optimizer.ui.theme import apply_theme
+from pc_optimizer.winsys import known_folders
+from pc_optimizer.winsys.fileops import WindowsFileOps
+from pc_optimizer.winsys.recycle_bin import WindowsRecycleBin
 
 
 @dataclass
@@ -31,6 +46,47 @@ class Application:
         self.monitor.stop()
 
 
+def build_module_pages(data_dir: Path) -> dict[str, QWidget]:
+    """Páginas dos módulos funcionais, com as dependências reais do Windows."""
+    folders = known_folders.detect()
+    policy = ProtectionPolicy.from_known_folders(folders)
+    audit = AuditLog(data_dir / "audit")
+    engine = CleanupEngine(
+        policy, WindowsFileOps(), WindowsRecycleBin(), audit, running_process_names
+    )
+    deps = CleanupDeps(engine, data_dir / "reports")
+
+    def cleaner() -> list[Category]:
+        return safe(policy, cleaner_categories(folders, detect_profiles(folders.local_appdata)))
+
+    def privacy() -> list[Category]:
+        return safe(policy, privacy_categories(folders, detect_profiles(folders.local_appdata)))
+
+    return {
+        "cleaner": CleanupPage(
+            "Limpeza",
+            "Encontra arquivos temporários e caches que o Windows e os programas recriam "
+            "quando precisam. A análise só lê o disco; nada é removido sem sua confirmação.",
+            deps,
+            cleaner,
+            "limpeza",
+        ),
+        "privacy": CleanupPage(
+            "Privacidade",
+            "Remove histórico e cache de navegadores e arquivos temporários. Feche os "
+            "navegadores antes de analisar.",
+            deps,
+            privacy,
+            "privacidade",
+            notes=(
+                "Cookies, senhas salvas e sessões abertas nunca são removidos por esta versão.",
+                "Aplicativos com acesso à inicialização: consulta disponível na Entrega 3, "
+                "no módulo Inicialização.",
+            ),
+        ),
+    }
+
+
 def build(argv: list[str] | None = None, start_monitor: bool = True) -> Application:
     qt = QApplication.instance()
     if not isinstance(qt, QApplication):
@@ -45,7 +101,7 @@ def build(argv: list[str] | None = None, start_monitor: bool = True) -> Applicat
     settings_path = data_dir / "settings.json"
     settings = Settings.load(settings_path)
 
-    window = MainWindow(settings, settings_path, data_dir)
+    window = MainWindow(settings, settings_path, data_dir, build_module_pages(data_dir))
     system_drive = (
         (os.environ.get("SYSTEMDRIVE") or "C:") + "\\" if sys.platform == "win32" else "/"
     )

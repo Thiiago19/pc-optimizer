@@ -63,7 +63,13 @@ class NavButton(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, settings: Settings, settings_path: Path, data_dir: Path) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        settings_path: Path,
+        data_dir: Path,
+        extra_pages: dict[str, QWidget] | None = None,
+    ) -> None:
         super().__init__()
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(960, 640)
@@ -97,9 +103,10 @@ class MainWindow(QMainWindow):
                 page = self.dashboard
             elif entry.key == "settings":
                 page = self.settings_page
+            elif extra_pages and entry.key in extra_pages:
+                page = extra_pages[entry.key]
             else:
-                assert entry.delivery is not None  # noqa: S101 - garantido por NAV_ENTRIES
-                page = PlaceholderPage(entry.label, entry.delivery)
+                page = PlaceholderPage(entry.label, entry.delivery or 0)
             self.stack.addWidget(page)
             self.pages[entry.key] = page
             button = NavButton(entry, icon_family)
