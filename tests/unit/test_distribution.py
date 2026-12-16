@@ -52,7 +52,7 @@ def test_frozen_executable_with_flag_uses_portable_dir(
     exe = tmp_path / "PCOptimizer.exe"
     exe.write_bytes(b"")
     (tmp_path / PORTABLE_FLAG).write_text("")
-    monkeypatch.setattr(sys, "executable", str(exe))
+    monkeypatch.setattr(settings, "current_executable", lambda: str(exe))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     data = settings.app_data_dir()
     assert data == tmp_path.resolve() / APP_DIR_NAME
@@ -61,7 +61,7 @@ def test_frozen_executable_with_flag_uses_portable_dir(
 
 
 def test_frozen_helper_runs_the_executable_itself(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "executable", r"C:\App\PCOptimizer.exe")
+    monkeypatch.setattr(settings, "current_executable", lambda: r"C:\App\PCOptimizer.exe")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     exe, params = helper_launch_command(Operation.SFC_VERIFY, None, Path("/x/r.json"))
     assert exe == r"C:\App\PCOptimizer.exe"
